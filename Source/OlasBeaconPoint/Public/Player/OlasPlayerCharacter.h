@@ -10,10 +10,7 @@
 class UCameraComponent;
 class UStaminaComponent;
 class USanityComponent;
-class UInputMappingContext;
-class UInputAction;
 class UAIPerceptionStimuliSourceComponent;
-struct FInputActionValue;
 
 /** Se dispara al morir el jugador. El CheckpointManager lo escucha para respawnear. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPlayerDied, EDeathCause, Cause);
@@ -28,7 +25,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPlayerDied, EDeathCause, Cause);
  *  - Stamina/Sanidad: UActorComponents (composicion).
  *  - Deteccion: UAIPerceptionStimuliSourceComponent -> las criaturas con
  *    AIPerception pueden "verlo/oirlo". Ademas emitimos ruido al correr.
- *  - Input: Enhanced Input (los assets se asignan en el editor).
+ *  - Input: LEGACY (Axis/Action) mapeado en Config/DefaultInput.ini. Funciona
+ *    apenas compila, sin crear assets. (Migrar a Enhanced Input en fase de pulido.)
  */
 UCLASS()
 class OLASBEACONPOINT_API AOlasPlayerCharacter : public ACharacter
@@ -143,50 +141,28 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Olas|Sigilo", meta = (ClampMin = "0.05"))
 	float NoiseReportInterval = 0.35f;
 
-	// ------------------------------------------------- Enhanced Input ---------
-	// Estos assets se crean en el editor y se asignan en el detalle del Blueprint
-	// hijo (BP_OlasPlayer). Ver README -> "Paso 3: Input assets".
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Olas|Input")
-	TObjectPtr<UInputMappingContext> DefaultMappingContext;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Olas|Input")
-	TObjectPtr<UInputAction> MoveAction;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Olas|Input")
-	TObjectPtr<UInputAction> LookAction;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Olas|Input")
-	TObjectPtr<UInputAction> JumpAction;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Olas|Input")
-	TObjectPtr<UInputAction> SprintAction;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Olas|Input")
-	TObjectPtr<UInputAction> CrouchAction;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Olas|Input")
-	TObjectPtr<UInputAction> InteractAction;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Olas|Input")
-	TObjectPtr<UInputAction> HoldBreathAction;
+	// ------------------------------------------------- Debug ------------------
+	/** Muestra stamina/sanidad/estado en pantalla durante el juego (solo pruebas). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Olas|Debug")
+	bool bShowDebugReadout = true;
 
 private:
-	// ----- Handlers de input -----
-	void Input_Move(const FInputActionValue& Value);
-	void Input_Look(const FInputActionValue& Value);
-	void Input_SprintStart(const FInputActionValue& Value);
-	void Input_SprintStop(const FInputActionValue& Value);
-	void Input_CrouchToggle(const FInputActionValue& Value);
-	void Input_Interact(const FInputActionValue& Value);
-	void Input_HoldBreathStart(const FInputActionValue& Value);
-	void Input_HoldBreathStop(const FInputActionValue& Value);
+	// ----- Handlers de input (LEGACY Axis/Action — sin assets, ver DefaultInput.ini) -----
+	void Input_MoveForward(float Value);
+	void Input_MoveRight(float Value);
+	void Input_SprintStart();
+	void Input_SprintStop();
+	void Input_CrouchToggle();
+	void Input_Interact();
+	void Input_HoldBreathStart();
+	void Input_HoldBreathStop();
 
 	// ----- Helpers -----
 	void UpdateMovementSpeed();
 	void UpdateBreath(float DeltaSeconds);
 	void UpdateNoise(float DeltaSeconds);
 	void ReportNoise(float Loudness);
+	void DrawDebugReadout();
 
 	// ----- Estado runtime -----
 	bool bIsAlive = true;

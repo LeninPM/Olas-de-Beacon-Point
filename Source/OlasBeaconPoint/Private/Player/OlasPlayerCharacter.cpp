@@ -9,12 +9,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 
-#include "EnhancedInputComponent.h"
-#include "EnhancedInputSubsystems.h"
-#include "InputAction.h"
-#include "InputActionValue.h"
-#include "InputMappingContext.h"
-#include "Engine/LocalPlayer.h"
+#include "Components/InputComponent.h"
+#include "Engine/Engine.h" // GEngine (lecturas de debug en pantalla)
 
 #include "Perception/AIPerceptionStimuliSourceComponent.h"
 #include "Perception/AISense_Sight.h"
@@ -59,19 +55,6 @@ void AOlasPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Registrar el mapping context de Enhanced Input para el jugador local.
-	if (APlayerController* PC = Cast<APlayerController>(GetController()))
-	{
-		if (UEnhancedInputLocalPlayerSubsystem* Subsystem =
-			ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
-		{
-			if (DefaultMappingContext)
-			{
-				Subsystem->AddMappingContext(DefaultMappingContext, 0);
-			}
-		}
-	}
-
 	// Registrar los sentidos por los que las criaturas pueden percibir al jugador.
 	if (PerceptionSource)
 	{
@@ -87,86 +70,71 @@ void AOlasPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
-	UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PlayerInputComponent);
-	if (!EIC)
-	{
-		// Si esto ocurre, revisa DefaultInput.ini (DefaultInputComponentClass debe ser EnhancedInputComponent).
-		UE_LOG(LogTemp, Error, TEXT("[Olas] PlayerInputComponent no es EnhancedInputComponent."));
-		return;
-	}
+	// Input LEGACY (Axis/Action). Los nombres se mapean a teclas en Config/DefaultInput.ini.
+	// Ventaja: funciona apenas compila, sin crear ningun asset en el editor.
+	PlayerInputComponent->BindAxis("MoveForward", this, &AOlasPlayerCharacter::Input_MoveForward);
+	PlayerInputComponent->BindAxis("MoveRight", this, &AOlasPlayerCharacter::Input_MoveRight);
+	PlayerInputComponent->BindAxis("Turn", this, &APawn::AddControllerYawInput);
+	PlayerInputComponent->BindAxis("LookUp", this, &APawn::AddControllerPitchInput);
 
-	if (MoveAction)       EIC->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AOlasPlayerCharacter::Input_Move);
-	if (LookAction)       EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &AOlasPlayerCharacter::Input_Look);
-	if (JumpAction)
-	{
-		EIC->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
-		EIC->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
-	}
-	if (SprintAction)
-	{
-		EIC->BindAction(SprintAction, ETriggerEvent::Started, this, &AOlasPlayerCharacter::Input_SprintStart);
-		EIC->BindAction(SprintAction, ETriggerEvent::Completed, this, &AOlasPlayerCharacter::Input_SprintStop);
-	}
-	if (CrouchAction)     EIC->BindAction(CrouchAction, ETriggerEvent::Started, this, &AOlasPlayerCharacter::Input_CrouchToggle);
-	if (InteractAction)   EIC->BindAction(InteractAction, ETriggerEvent::Started, this, &AOlasPlayerCharacter::Input_Interact);
-	if (HoldBreathAction)
-	{
-		EIC->BindAction(HoldBreathAction, ETriggerEvent::Started, this, &AOlasPlayerCharacter::Input_HoldBreathStart);
-		EIC->BindAction(HoldBreathAction, ETriggerEvent::Completed, this, &AOlasPlayerCharacter::Input_HoldBreathStop);
-	}
+	PlayerInputComponent->BindAction("Jump", IE_Pressed, this, &ACharacter::Jump);
+	PlayerInputComponent->BindAction("Jump", IE_Released, this, &ACharacter::StopJumping);
+	PlayerInputComponent->BindAction("Sprint", IE_Pressed, this, &AOlasPlayerCharacter::Input_SprintStart);
+	PlayerInputComponent->BindAction("Sprint", IE_Released, this, &AOlasPlayerCharacter::Input_SprintStop);
+	PlayerInputComponent->BindAction("Crouch", IE_Pressed, this, &AOlasPlayerCharacter::Input_CrouchToggle);
+	PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &AOlasPlayerCharacter::Input_Interact);
+	PlayerInputComponent->BindAction("HoldBreath", IE_Pressed, this, &AOlasPlayerCharacter::Input_HoldBreathStart);
+	PlayerInputComponent->BindAction("HoldBreath", IE_Released, this, &AOlasPlayerCharacter::Input_HoldBreathStop);
 }
 
 void AOlasPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	if (!bIsAlive)
+	if (bIsAlive)
 	{
-		return;
+		UpdateMovementSpeed();
+		UpdateBreath(DeltaSeconds);
+		UpdateNoise(DeltaSeconds);
 	}
 
-	UpdateMovementSpeed();
-	UpdateBreath(DeltaSeconds);
-	UpdateNoise(DeltaSeconds);
+	if (bShowDebugReadout)
+	{
+		DrawDebugReadout();
+	}
 }
 
 // ----------------------------------------------------------------- Input -----
 
-void AOlasPlayerCharacter::Input_Move(const FInputActionValue& Value)
+void AOlasPlayerCharacter::Input_MoveForward(float Value)
 {
-	if (!bIsAlive) return;
-
-	const FVector2D Axis = Value.Get<FVector2D>();
-	if (Controller && !Axis.IsNearlyZero())
+	// Con bUseControllerRotationYaw = true, el forward del actor sigue a donde miras
+	// (solo yaw, sin pitch) -> avanzar no te hace "volar" al mirar arriba.
+	if (bIsAlive && Value != 0.f)
 	{
-		// Movernos relativo al YAW del control (no al pitch: no volamos al mirar arriba).
-		const FRotator YawRotation(0.f, Controller->GetControlRotation().Yaw, 0.f);
-		const FVector Forward = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
-		const FVector Right = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
-
-		AddMovementInput(Forward, Axis.Y);
-		AddMovementInput(Right, Axis.X);
+		AddMovementInput(GetActorForwardVector(), Value);
 	}
 }
 
-void AOlasPlayerCharacter::Input_Look(const FInputActionValue& Value)
+void AOlasPlayerCharacter::Input_MoveRight(float Value)
 {
-	const FVector2D Axis = Value.Get<FVector2D>();
-	AddControllerYawInput(Axis.X);
-	AddControllerPitchInput(Axis.Y);
+	if (bIsAlive && Value != 0.f)
+	{
+		AddMovementInput(GetActorRightVector(), Value);
+	}
 }
 
-void AOlasPlayerCharacter::Input_SprintStart(const FInputActionValue& Value)
+void AOlasPlayerCharacter::Input_SprintStart()
 {
 	bWantsToSprint = true;
 }
 
-void AOlasPlayerCharacter::Input_SprintStop(const FInputActionValue& Value)
+void AOlasPlayerCharacter::Input_SprintStop()
 {
 	bWantsToSprint = false;
 }
 
-void AOlasPlayerCharacter::Input_CrouchToggle(const FInputActionValue& Value)
+void AOlasPlayerCharacter::Input_CrouchToggle()
 {
 	if (bIsCrouched)
 	{
@@ -178,7 +146,7 @@ void AOlasPlayerCharacter::Input_CrouchToggle(const FInputActionValue& Value)
 	}
 }
 
-void AOlasPlayerCharacter::Input_Interact(const FInputActionValue& Value)
+void AOlasPlayerCharacter::Input_Interact()
 {
 	// Stub de Fase 1: traza hacia adelante para futuros objetos interactuables
 	// (puertas, documentos, escondites). La interfaz IInteractable llega en Fase 2.
@@ -197,14 +165,14 @@ void AOlasPlayerCharacter::Input_Interact(const FInputActionValue& Value)
 	}
 }
 
-void AOlasPlayerCharacter::Input_HoldBreathStart(const FInputActionValue& Value)
+void AOlasPlayerCharacter::Input_HoldBreathStart()
 {
 	if (!bIsAlive) return;
 	bIsHoldingBreath = true;
 	BreathTimer = MaxBreathHoldSeconds;
 }
 
-void AOlasPlayerCharacter::Input_HoldBreathStop(const FInputActionValue& Value)
+void AOlasPlayerCharacter::Input_HoldBreathStop()
 {
 	bIsHoldingBreath = false;
 }
@@ -284,6 +252,37 @@ bool AOlasPlayerCharacter::IsSprinting() const
 {
 	// "Esprintando" = velocidad actual > velocidad de caminar (con margen) y con input.
 	return GetVelocity().SizeSquared2D() > FMath::Square(WalkSpeed + 10.f);
+}
+
+void AOlasPlayerCharacter::DrawDebugReadout()
+{
+	if (!GEngine) return;
+
+	const int32 StamPct = Stamina ? FMath::RoundToInt(Stamina->GetNormalized() * 100.f) : 0;
+	const int32 SanPct  = Sanity  ? FMath::RoundToInt(Sanity->GetNormalized()  * 100.f) : 0;
+
+	// Clave fija por linea -> se refresca en su sitio cada frame (no hace spam).
+	auto Line = [](int32 Key, const FColor& Color, const FString& Text)
+	{
+		GEngine->AddOnScreenDebugMessage(Key, 1.5f, Color, Text);
+	};
+
+	Line(1, bIsAlive ? FColor::Green : FColor::Red,
+		FString::Printf(TEXT("Estado: %s"), bIsAlive ? TEXT("VIVO") : TEXT("MUERTO")));
+
+	Line(2, FColor::Cyan,
+		FString::Printf(TEXT("Stamina: %d%%%s"), StamPct,
+			(Stamina && Stamina->IsExhausted()) ? TEXT("  (AGOTADO)") : TEXT("")));
+
+	Line(3, FColor::Purple,
+		FString::Printf(TEXT("Sanidad: %d%%"), SanPct));
+
+	Line(4, FColor::White,
+		FString::Printf(TEXT("Sprint:%s  Agachado:%s  Aguanta-aire:%s  Ruido:%s"),
+			IsSprinting()      ? TEXT(" SI") : TEXT(" no"),
+			bIsCrouched        ? TEXT(" SI") : TEXT(" no"),
+			bIsHoldingBreath   ? TEXT(" SI") : TEXT(" no"),
+			IsMakingNoise()    ? TEXT(" SI") : TEXT(" no")));
 }
 
 // ------------------------------------------------------------ Vida/Caida -----

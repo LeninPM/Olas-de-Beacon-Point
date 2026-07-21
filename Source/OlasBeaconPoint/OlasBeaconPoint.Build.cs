@@ -19,7 +19,7 @@ public class OlasBeaconPoint : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"InputCore",
-			"EnhancedInput",   // Sistema de input moderno de UE5 (movimiento, mirar, sprint...)
+			"EnhancedInput",   // Reservado: migracion futura. Fase 1 usa input legacy (DefaultInput.ini).
 			"AIModule",        // AIPerception (deteccion de criaturas), Behavior Trees en fases futuras
 			"GameplayTasks",   // Requerido por AIModule
 			"UMG",             // Widgets del HUD (stamina, sanidad, objetivo)

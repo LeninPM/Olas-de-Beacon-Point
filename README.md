@@ -50,21 +50,31 @@ Source/OlasBeaconPoint/
 - El GameMode global ya está fijado por `Config/DefaultEngine.ini` → `AOlasGameMode`.
 - Crea un nivel de prueba (`Content/Maps/L_BeaconPoint_Greybox`) con un `PlayerStart` y algo de suelo/cajas.
 
-### Paso 3 — Input assets (Enhanced Input)
-El código usa Enhanced Input; los assets **se crean en el editor** (no como texto):
-1. Crea un **Input Mapping Context** `IMC_Default`.
-2. Crea **Input Actions**: `IA_Move` (Axis2D), `IA_Look` (Axis2D), `IA_Jump` (Digital), `IA_Sprint` (Digital), `IA_Crouch` (Digital), `IA_Interact` (Digital), `IA_HoldBreath` (Digital).
-3. Mapea en `IMC_Default`: WASD→Move, Mouse XY→Look, Space→Jump, Shift→Sprint, Ctrl→Crouch, E→Interact, C→HoldBreath.
-4. Crea `BP_OlasPlayer` (hereda de `AOlasPlayerCharacter`) y asigna los assets en la categoría **Olas|Input**. Pon `BP_OlasPlayer` como Default Pawn (o déjalo en el GameMode BP).
+### Paso 3 — Input (¡ya funciona, sin crear assets!)
+Para esta prueba el input es **legacy** (teclado/ratón mapeado en `Config/DefaultInput.ini`), así que **no tienes que crear nada**. Controles:
 
-### Paso 4 — Olas y criaturas
+| Tecla | Acción |
+|---|---|
+| **WASD** / flechas | Moverte |
+| **Ratón** | Mirar |
+| **Shift** | Correr (gasta stamina) |
+| **Ctrl** | Agacharte |
+| **Espacio** | Saltar |
+| **C** | Contener la respiración |
+| **E** | Interactuar (stub) |
+
+> Verás en pantalla un **readout de debug** (stamina, sanidad, sprint, ruido, estado) — es la propiedad `bShowDebugReadout` del jugador; desmárcala para ocultarlo. Enhanced Input (con assets) queda para la fase de pulido.
+
+### Paso 4 — Olas y criaturas (opcional para el primer vistazo)
 1. Crea `DA_Waves` (Data Asset de tipo `OlasWaveDataAsset`) y define 5 entradas (WaveId 0..4).
 2. Crea `BP_LongHorse` (hereda de `ACreature_LongHorse`), colócalo en el nivel.
 3. Coloca un `AOlasWaveManager` en el nivel y asígnale `DA_Waves` (o deja que el GameMode lo spawnee).
 4. Coloca `AOlasCheckpointManager` + varios `AOlasCheckpoint` (uno por ola).
 
+> Para SOLO ver el movimiento y los sistemas, te basta con el Paso 2. Las criaturas/olas son el siguiente paso.
+
 ### Paso 5 — Probar
-Play In Editor. Deberías: caminar/correr (la stamina baja), agacharte, contener la respiración, y morir al tocar una criatura hostil activada → respawn en el checkpoint.
+Play In Editor. Deberías: caminar/correr (la stamina baja en el readout), agacharte, contener la respiración, saltar; y si colocas una criatura hostil activada, morir al tocarla → respawn en el checkpoint.
 
 ---
 
