@@ -1,0 +1,510 @@
+{
+  "project": {
+    "name": "Olas de Beacon Point",
+    "subtitle": "Survival Horror en Primera Persona — Trevor Henderson Universe",
+    "status": "MVP Specification v1",
+    "created": "2026-07-21",
+    "technology": {
+      "engine": "Unreal Engine 5",
+      "language_backend": "C++",
+      "language_visual": "Blueprint",
+      "platform": "Windows PC",
+      "target_resolution": "1920x1080",
+      "target_fps": 60,
+      "graphics_quality": "Realistic 3D"
+    },
+    "scope": {
+      "waves_included": [0, 1, 2, 3, 4],
+      "creatures_total": 10,
+      "creatures_per_wave": 2,
+      "playtime_estimated_minutes": "30-60",
+      "estimated_development_days": 60
+    }
+  },
+  "waves": [
+    {
+      "wave_id": 0,
+      "name": "The Watchers",
+      "danger_level": "None",
+      "description": "Harmless, benevolent creatures that warn of danger",
+      "game_role": "Tutorial, Atmosphere, Audio Cues",
+      "mechanics": {
+        "player_can_attack": false,
+        "creatures_attack_player": false,
+        "stealth_required": false,
+        "stamina_drain": false
+      },
+      "creatures": [
+        {
+          "id": "creature_0_1",
+          "name": "Long Horse",
+          "type": "Benevolent Watcher",
+          "visual_description": "Pale horse head with impossibly long, extensible neck. Sparse black hair. Waxen skin. Infinite joints.",
+          "appearance_frequency": "5-7 times throughout game as warning system",
+          "behavior": "Appears before major disasters. Does NOT chase. Acts as visual omen.",
+          "audio_signature": ["bone_crack", "neck_crunch", "eerie_presence"],
+          "player_interaction": "Visual encounter, no combat. Player learns: 'Long Horse = Something is coming'",
+          "mechanic_type": "Environmental Warning System",
+          "wave_appearance": 0,
+          "threat_level": 0,
+          "spawn_zones": ["beach_start", "forest_north", "forest_south", "coast_areas"]
+        },
+        {
+          "id": "creature_0_2",
+          "name": "Big Charlie",
+          "type": "Mysterious Friendly",
+          "visual_description": "[RESEARCH NEEDED - Fandom Investigation Required]",
+          "appearance_frequency": "3-4 times",
+          "behavior": "Friendly, non-hostile. Possibly protective.",
+          "audio_signature": ["unknown"],
+          "player_interaction": "Can approach safely. Possible collectible (photograph/interact)",
+          "mechanic_type": "Safe Zone Marker",
+          "wave_appearance": 0,
+          "threat_level": 0,
+          "spawn_zones": ["town_center", "safe_areas"]
+        }
+      ]
+    },
+    {
+      "wave_id": 1,
+      "name": "The Scouts",
+      "danger_level": "Low/Aggressive",
+      "description": "Weak but aggressive creatures. First real threats.",
+      "game_role": "Learning evasion mechanics",
+      "mechanics": {
+        "player_can_attack": false,
+        "creatures_attack_player": true,
+        "stealth_required": true,
+        "stamina_drain": true,
+        "pursuit_speed": "2 m/s",
+        "pursuit_duration_seconds": 30
+      },
+      "creatures": [
+        {
+          "id": "creature_1_1",
+          "name": "Sticker Face",
+          "type": "Small Predator",
+          "visual_description": "[RESEARCH NEEDED - Fandom Investigation Required]",
+          "appearance_frequency": "3-4 encounters (respawning per checkpoint)",
+          "behavior": "Aggressive, pursues player, but slow and avoidable",
+          "audio_signature": ["shriek", "rapid_movement", "clicking"]
+          "player_interaction": "If touched = Game Over + Respawn at last checkpoint",
+          "mechanic_type": "Chase Threat",
+          "wave_appearance": 1,
+          "threat_level": 2,
+          "spawn_zones": ["town_streets", "alleyways", "building_interiors"],
+          "ai_behavior": "Patrol + Agro if player within 20m sight range"
+        },
+        {
+          "id": "creature_1_2",
+          "name": "The Watcher",
+          "type": "Observer Predator",
+          "visual_description": "[RESEARCH NEEDED - Fandom Investigation Required]",
+          "appearance_frequency": "2-3 major encounters",
+          "behavior": "Observes player, does not immediately pursue. Creates tension through visibility.",
+          "audio_signature": ["whispers", "breathing", "distant_movement"],
+          "player_interaction": "Stealth mechanic: If seen watching = must hide immediately or it aggros",
+          "mechanic_type": "Stealth Challenge",
+          "wave_appearance": 1,
+          "threat_level": 3,
+          "spawn_zones": ["forest_north", "town_perimeter", "gas_station"],
+          "ai_behavior": "Static observer, activates pursuit if player breaks cover or line of sight is held >3 seconds"
+        }
+      ]
+    },
+    {
+      "wave_id": 2,
+      "name": "The Hunters",
+      "danger_level": "High/Lethal",
+      "description": "Dangerous creatures that can kill player but are defeatable through tactics",
+      "game_role": "Strategic evasion + Environmental use",
+      "mechanics": {
+        "player_can_attack": false,
+        "creatures_attack_player": true,
+        "stealth_required": true,
+        "stamina_drain": true,
+        "pursuit_speed": "4-5 m/s",
+        "pursuit_duration_seconds": 45
+      },
+      "creatures": [
+        {
+          "id": "creature_2_1",
+          "name": "God of Birds",
+          "type": "Aerial Predator",
+          "visual_description": "Giant crow (lamppost height). Accompanied by smaller crow swarm. Ambiguous intent (hunter vs guardian).",
+          "appearance_frequency": "2-3 encounters (scripted + random)",
+          "behavior": "Hunts from air with corvid swarm. Extremely fast in open areas. Slower if player indoors.",
+          "audio_signature": ["massive_caw", "wing_flap", "swarm_chirp"],
+          "player_interaction": "If in open sky = flee to interior. If reaches player in air = instant kill.",
+          "mechanic_type": "Environmental Threat (must use buildings/caves)",
+          "wave_appearance": 2,
+          "threat_level": 5,
+          "spawn_zones": ["coast_north", "forest_clearings", "open_town_areas"],
+          "ai_behavior": "Circles overhead if player detected in open. Pursues for 60 seconds then circles. If player enters building = leaves."
+        },
+        {
+          "id": "creature_2_2",
+          "name": "The Fugitive",
+          "type": "Humanoid Speed Predator",
+          "visual_description": "[RESEARCH NEEDED - Deformed humanoid, possible skeletal structure]",
+          "appearance_frequency": "2-3 major chases",
+          "behavior": "Extremely fast. Aggressive. Must use environmental maze tactics (tight spaces, vertical obstacles).",
+          "audio_signature": ["rapid_breathing", "footsteps", "inhuman_shriek"],
+          "player_interaction": "Open sprint = death. Must use buildings/maze logic. Slower in tight spaces.",
+          "mechanic_type": "Speed Chase + Maze Navigation",
+          "wave_appearance": 2,
+          "threat_level": 6,
+          "spawn_zones": ["forest_south", "town_center", "warehouse_district"],
+          "ai_behavior": "Pursues at 7 m/s in open. Speed reduces to 4 m/s in tight spaces. Pursuit lasts 90 seconds."
+        }
+      ]
+    },
+    {
+      "wave_id": 3,
+      "name": "The Titans",
+      "danger_level": "Critical/Nearly Inevitable",
+      "description": "Extremely dangerous creatures. Almost impossible to avoid fully.",
+      "game_role": "Set pieces + High-stress sequences",
+      "mechanics": {
+        "player_can_attack": false,
+        "creatures_attack_player": true,
+        "stealth_required": false,
+        "stamina_drain": true,
+        "pursuit_speed": "variable (slow but massive)",
+        "pursuit_duration_seconds": "until escape zone"
+      },
+      "creatures": [
+        {
+          "id": "creature_3_1",
+          "name": "Bridge Worm",
+          "type": "Colossal Ambush Predator",
+          "visual_description": "Massive worm with long bone-like arms (9+ ft). Flexible skeletal structure. Fake 'face' on flesh flap to lure prey. Arches over bridges/overpasses.",
+          "appearance_frequency": "1-2 scripted encounters (iconic set piece)",
+          "behavior": "Hides under bridges. Uses fake face to lure. Arches slowly over player's crossing. Instant kill on contact.",
+          "audio_signature": ["bone_scrape", "flesh_drag", "earth_rumble", "eerie_silence"],
+          "player_interaction": "Approaching bridge = creature emerges slowly (~5 second wind-up). Player must run horizontally before arch completes.",
+          "mechanic_type": "Timing Dodge Set Piece",
+          "wave_appearance": 3,
+          "threat_level": 8,
+          "spawn_zones": ["bridge_north", "bridge_south", "overpass_area"],
+          "ai_behavior": "Stationary under bridge. Arches when player approaches. Returns to hidden state after creature leaves zone. Player can survive by running perpendicular before archway closes."
+        },
+        {
+          "id": "creature_3_2",
+          "name": "Siren Head",
+          "type": "Acoustic Predator",
+          "visual_description": "Tall humanoid entity with siren heads instead of human head. Emits distorted alarm tones. Mimics voices.",
+          "appearance_frequency": "3-4 encounters (escalating intensity)",
+          "behavior": "Hunts primarily by sound. Hypnotizes via siren tones. Mimics human voices to lure prey. Impossible to outrun in open.",
+          "audio_signature": ["siren_wail", "distorted_voice", "hypnotic_tone"],
+          "player_interaction": "If sounds siren = must find cover/hide silently. If spotted = death unless immediate cover found.",
+          "mechanic_type": "Audio-Based Threat + Panic Mechanic",
+          "wave_appearance": 3,
+          "threat_level": 7,
+          "spawn_zones": ["forest_south", "coast_south", "abandoned_structures"],
+          "ai_behavior": "Emits siren tones to detect prey. Pursues if player within 50m. Player can avoid by finding enclosed space (cave, building). If player makes noise = immediate pursuit."
+        }
+      ]
+    },
+    {
+      "wave_id": 4,
+      "name": "The Untested",
+      "danger_level": "Untested/Apocalyptic",
+      "description": "Creatures with unknown capabilities. Unsurvivable in direct confrontation.",
+      "game_role": "Final boss encounter + Escape sequence",
+      "mechanics": {
+        "player_can_attack": false,
+        "creatures_attack_player": true,
+        "stealth_required": false,
+        "stamina_drain": true,
+        "pursuit_speed": "variable (impossible to outrun)",
+        "pursuit_duration_seconds": "entire_final_sequence"
+      },
+      "creatures": [
+        {
+          "id": "creature_4_1",
+          "name": "Cartoon Cat",
+          "type": "Reality-Defying Apex Predator",
+          "visual_description": "1930s rubber-hose cartoon character (malformed). Grotesque grin. Massive jaw with sharp teeth. Giant black eyes. Can change size/shape/form at will. Defies physics.",
+          "appearance_frequency": "1 major encounter (final act)",
+          "behavior": "Trevor Henderson states: 'Untested limitations'. Most dangerous entity ever created. Even other monsters avoid it. Abilities unknown.",
+          "audio_signature": ["distorted_laughter", "glitchy_audio", "corrupted_sounds"],
+          "player_interaction": "Appearance = immediate panic state. Only option = ESCAPE to lighthouse/final zone. Cannot be fought.",
+          "mechanic_type": "Forced Escape/Panic Sequence",
+          "wave_appearance": 4,
+          "threat_level": 10,
+          "spawn_zones": ["lighthouse_approach", "final_escape_route"],
+          "ai_behavior": "Relentless. Malleable movement (not constrained by geometry). Player must reach lighthouse or alternative escape before being cornered."
+        },
+        {
+          "id": "creature_4_2",
+          "name": "[WAVE 4 CREATURE #2 - RESEARCH NEEDED]",
+          "type": "TBD",
+          "visual_description": "[Research in fandom - possible candidates: The Rake (Wave 4?), Giant variants, or custom creation]",
+          "appearance_frequency": "TBD",
+          "behavior": "TBD",
+          "audio_signature": ["TBD"],
+          "player_interaction": "TBD",
+          "mechanic_type": "TBD",
+          "wave_appearance": 4,
+          "threat_level": "TBD",
+          "spawn_zones": ["TBD"],
+          "ai_behavior": "TBD"
+        }
+      ]
+    }
+  ],
+  "player_mechanics": {
+    "movement": {
+      "walk_speed": 4.5,
+      "run_speed": 8.0,
+      "crouch_speed": 2.0,
+      "stamina_max": 100,
+      "stamina_drain_per_second_running": 20,
+      "stamina_recovery_per_second_idle": 10
+    },
+    "interaction": {
+      "can_open_doors": true,
+      "can_hide_in_objects": true,
+      "can_climb": false,
+      "can_pick_up_items": true
+    },
+    "inventory": {
+      "enabled": false,
+      "reason": "Survival is movement and hiding only, not resources"
+    },
+    "combat": {
+      "weapons": "none",
+      "attack_ability": false,
+      "defense_ability": false
+    },
+    "health": {
+      "system": "Binary (Alive/Dead)",
+      "instant_death_on_creature_contact": true,
+      "fall_damage": true,
+      "instant_death_fall_height": 10
+    },
+    "checkpoint_system": {
+      "enabled": true,
+      "type": "Wave completion checkpoints",
+      "auto_save_on_wave_clear": true,
+      "manual_save": false
+    }
+  },
+  "locations": {
+    "beacon_point": {
+      "type": "Coastal Town",
+      "size_km2": 2.5,
+      "day_night_cycle": false,
+      "weather": "Perpetual dusk/twilight",
+      "atmosphere": "Ominous, abandoned feel",
+      "zones": [
+        {
+          "zone_id": "zone_beach_start",
+          "name": "Starting Beach",
+          "waves_active": [0],
+          "threat_level": "None",
+          "features": ["cliff_viewpoint", "abandoned_boat", "rocks", "driftwood"],
+          "creatures": ["long_horse", "big_charlie"],
+          "narrative_purpose": "Tutorial/Introduction to Long Horse system"
+        },
+        {
+          "zone_id": "zone_town_center",
+          "name": "Town Main Street",
+          "waves_active": [1, 2],
+          "threat_level": "Medium/High",
+          "features": ["buildings", "gas_station", "abandoned_vehicles", "street_lamps", "alleyways"],
+          "creatures": ["sticker_face", "the_watcher", "the_fugitive"],
+          "narrative_purpose": "Primary exploration/resource gathering"
+        },
+        {
+          "zone_id": "zone_forest_north",
+          "name": "Northern Forest",
+          "waves_active": [1, 2, 3],
+          "threat_level": "High",
+          "features": ["dense_trees", "clearings", "cave_entrance", "stream", "old_cabin"],
+          "creatures": ["the_watcher", "god_of_birds", "siren_head"],
+          "narrative_purpose": "Mid-game challenge zone"
+        },
+        {
+          "zone_id": "zone_forest_south",
+          "name": "Southern Forest",
+          "waves_active": [2, 3, 4],
+          "threat_level": "Extreme",
+          "features": ["dense_trees", "underground_cave", "bridge_crossing", "ravine"],
+          "creatures": ["the_fugitive", "bridge_worm", "siren_head", "cartoon_cat"],
+          "narrative_purpose": "Late-game challenge + escape route"
+        },
+        {
+          "zone_id": "zone_coast_north",
+          "name": "Northern Coast",
+          "waves_active": [2, 3],
+          "threat_level": "High",
+          "features": ["cliff_edge", "rocks", "pier", "abandoned_lighthouse", "viewpoint"],
+          "creatures": ["god_of_birds"],
+          "narrative_purpose": "Open area, requires roofing/interior refuge"
+        },
+        {
+          "zone_id": "zone_lighthouse",
+          "name": "Lighthouse (Final Zone)",
+          "waves_active": [4],
+          "threat_level": "Critical",
+          "features": ["lighthouse_tower", "control_room", "radio_station", "windows", "escape_boat"],
+          "creatures": ["cartoon_cat"],
+          "narrative_purpose": "Final confrontation + escape"
+        }
+      ]
+    }
+  },
+  "narrative": {
+    "setting": "Beacon Point, small coastal town",
+    "protagonist": "Unknown survivor (player awakens at start, memory unclear)",
+    "inciting_incident": "Olas begin. Long Horse appears as warning.",
+    "act_1": {
+      "wave": 0,
+      "objective": "Survive Wave 0, understand the threat",
+      "key_events": ["awakening", "long_horse_first_encounter", "big_charlie_meeting"],
+      "discovery": "Not all creatures are hostile. Some warn of danger."
+    },
+    "act_2": {
+      "wave": 1,
+      "objective": "Learn evasion mechanics. First real threats.",
+      "key_events": ["sticker_face_encounter", "town_exploration", "the_watcher_stealth_challenge"],
+      "discovery": "Creatures are organized. Pattern emerging?"
+    },
+    "act_3": {
+      "waves": [2, 3],
+      "objective": "Survive escalating threats. Find escape route.",
+      "key_events": ["god_of_birds_aerial_threat", "the_fugitive_chase", "bridge_worm_epic_encounter", "siren_head_audio_terror"],
+      "discovery": "Radio from Lighthouse. Alan Graves' voice: 'Come to lighthouse. I can get you out.'"
+    },
+    "act_4": {
+      "wave": 4,
+      "objective": "Reach lighthouse. Cartoon Cat appears. Escape.",
+      "key_events": ["cartoon_cat_encounter", "lighthouse_ascent", "radio_finale", "escape_decision"],
+      "endings": [
+        "Good Ending: Player escapes via boat. Beacon Point left behind.",
+        "Mysterious Ending: Player escapes but Alan Graves' identity unclear. Who warned you?",
+        "Dark Ending: Escape fails. Game over."
+      ]
+    },
+    "lore_breadcrumbs": [
+      "Logs in buildings mentioning 'The Olas started three days ago...'",
+      "News clippings: 'Disappearances in Beacon Point spike'",
+      "Audio logs from Alan Graves: 'They come in waves. Progressively worse. I've been tracking them.'",
+      "Final revelation: '[RESEARCH] What is the origin of the olas?'"
+    ]
+  },
+  "audio_design": {
+    "sources": "Freesound.com, Epidemic Sound, Free Music Archive (all licensed)",
+    "music": {
+      "wave_0": "Ambient, subtle, warning tones",
+      "wave_1": "Tension, minor key, pulsing",
+      "wave_2": "Aggressive, dissonant, chase themes",
+      "wave_3": "Epic, overwhelming, climactic",
+      "wave_4": "Glitchy, corrupted, reality-breaking"
+    },
+    "sfx_critical": {
+      "long_horse": "Bone cracking, neck crunching, eerie ambient",
+      "sticker_face": "Shriek, rapid movement, clicking",
+      "god_of_birds": "Massive caw, wing flap, swarm chirp",
+      "bridge_worm": "Bone scrape, flesh drag, earth rumble",
+      "siren_head": "Siren wail, distorted voice, hypnotic tone",
+      "cartoon_cat": "Distorted laughter, glitchy audio, corrupted sounds"
+    }
+  },
+  "technical_architecture": {
+    "project_structure": {
+      "source_code": "Source/Game/",
+      "blueprints": "Content/Blueprints/",
+      "assets_3d": "Content/Models/",
+      "audio": "Content/Audio/",
+      "ui": "Content/UI/",
+      "levels": "Content/Maps/"
+    },
+    "core_classes_cpp": [
+      "APlayerCharacter (inherits ACharacter)",
+      "ABaseCreature (inherits AActor) - Parent for all creatures",
+      "AWaveManager (inherits AActor) - Controls wave progression",
+      "AInteractiveActor (inherits AActor) - Doors, items, etc.",
+      "ACheckpointManager (inherits AActor) - Save/load system"
+    ],
+    "blueprints_key": [
+      "BP_LongHorse (visual warning system)",
+      "BP_CreatureAI (behavior tree template)",
+      "BP_PlayerHUD (stamina, objectives)",
+      "BP_RadioSystem (Alan Graves dialogue)",
+      "BP_LevelTriggers (wave progression)"
+    ],
+    "performance_targets": {
+      "resolution": "1920x1080",
+      "fps": 60,
+      "target_gpu": "NVIDIA RTX 3060 / AMD RX 6600+",
+      "ram_estimated": "8GB minimum",
+      "draw_calls_target": "<1500 per frame"
+    }
+  },
+  "development_phases": {
+    "phase_1_foundation": {
+      "duration_days": 7,
+      "objectives": [
+        "UE5 project setup",
+        "Player character + basic movement",
+        "Map layout (grey-box)"
+      ]
+    },
+    "phase_2_wave_0": {
+      "duration_days": 5,
+      "objectives": [
+        "Long Horse implementation (visual warning)",
+        "Big Charlie (friendly NPC)",
+        "Wave 0 completion mechanics"
+      ]
+    },
+    "phase_3_waves_1_2": {
+      "duration_days": 15,
+      "objectives": [
+        "Sticker Face AI + chase mechanics",
+        "The Watcher stealth challenge",
+        "God of Birds aerial threat",
+        "The Fugitive speed chase"
+      ]
+    },
+    "phase_4_waves_3_4": {
+      "duration_days": 20,
+      "objectives": [
+        "Bridge Worm set piece",
+        "Siren Head audio-based threat",
+        "Cartoon Cat final boss",
+        "Escape sequence"
+      ]
+    },
+    "phase_5_polish": {
+      "duration_days": 13,
+      "objectives": [
+        "Audio integration",
+        "Visual polish",
+        "UI/UX refinement",
+        "Testing + bug fixes"
+      ]
+    }
+  },
+  "dependencies": {
+    "research_required": [
+      "Big Charlie exact appearance + behavior",
+      "Sticker Face visual description + mechanics",
+      "The Watcher exact capabilities",
+      "The Fugitive full description",
+      "Wave 4 creature #2 selection",
+      "Alan Graves character role + audio",
+      "Beacon Point lore origin of olas"
+    ],
+    "assets_needed": [
+      "Creature 3D models (can use placeholder + placeholder assets)",
+      "Environment textures (Beacon Point)",
+      "Audio library (licensed)",
+      "UI fonts + graphics"
+    ],
+    "timeline_notes": "Estimated 60 days total for MVP. Parallel work on art assets + code can reduce timeline."
+  }
+}

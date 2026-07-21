@@ -1,0 +1,32 @@
+# ==========================================================
+#  Unreal Engine 5 — archivos generados (NO versionar)
+# ==========================================================
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Platforms/*/Binaries/
+Platforms/*/Intermediate/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcodeproj
+*.xcworkspace
+
+# OS
+Thumbs.db
+.DS_Store
+
+# ==========================================================
+#  SÍ se versiona: Source/, Config/, Content/ (.uasset/.umap),
+#  *.uproject, este .gitignore.
+# ==========================================================
