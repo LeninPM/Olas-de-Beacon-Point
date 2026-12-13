@@ -27,11 +27,13 @@ import com.olas.core.GameDirector;
 import com.olas.creatures.Creature;
 import com.olas.creatures.Creature_BigCharlie;
 import com.olas.creatures.Creature_BridgeWorm;
+import com.olas.creatures.Creature_CartoonCat;
 import com.olas.creatures.Creature_Fugitive;
 import com.olas.creatures.Creature_GodOfBirds;
 import com.olas.creatures.Creature_LongHorse;
 import com.olas.creatures.Creature_SirenHead;
 import com.olas.creatures.Creature_StickerFace;
+import com.olas.creatures.Creature_TheRake;
 import com.olas.creatures.Creature_Watcher;
 import com.olas.creatures.senses.LineOfSightChecker;
 import com.olas.player.Player;
@@ -61,6 +63,10 @@ public final class Main extends SimpleApplication {
     private static final float SHELTER_MIN_X = -14f, SHELTER_MAX_X = -6f;
     private static final float SHELTER_MIN_Z = -2f, SHELTER_MAX_Z = 6f;
 
+    // Faro (objetivo final de la Ola 4): llegar aqui dispara el final.
+    private static final float GOAL_MIN_X = -23f, GOAL_MAX_X = -17f;
+    private static final float GOAL_MIN_Z = -23f, GOAL_MAX_Z = -17f;
+
     private BulletAppState bulletAppState;
     private Node obstacles;            // geometria que bloquea la vista (suelo, paredes, cajas)
     private LineOfSightChecker losChecker;
@@ -85,7 +91,8 @@ public final class Main extends SimpleApplication {
     private boolean wasAirborne = false;
     private float fallApexY = 0f;
 
-    private final Vector3f startPos = new Vector3f(0f, 0f, 12f); // pies en el suelo
+    private final Vector3f startPos = new Vector3f(0f, 0f, 12f);     // pies en el suelo
+    private final Vector3f escapeStart = new Vector3f(4f, 0f, 8f);   // arranque de la Ola 4 (losa A)
 
     public static void main(String[] args) {
         Main app = new Main();
@@ -220,6 +227,21 @@ public final class Main extends SimpleApplication {
         attachCreatureVisual(siren, sirenColor, new Vector3f(0.4f, 2.5f, 0.4f)); // torre delgada
         creatures.add(siren);
 
+        // --- Ola 4: "Lo que no se puede probar" (escape final al faro) ---
+        ColorRGBA catColor = new ColorRGBA(0.95f, 0.95f, 0.98f, 1f);  // blanco-cartoon
+        ColorRGBA rakeColor = new ColorRGBA(0.6f, 0.6f, 0.58f, 1f);   // gris palido
+
+        // Cartoon Cat arranca en la esquina OPUESTA al faro (te da margen para correr).
+        Creature_CartoonCat cat = new Creature_CartoonCat("cartoon_cat");
+        cat.setPosition(new Vector3f(22f, 1.5f, 22f));
+        attachCreatureVisual(cat, catColor, new Vector3f(1f, 1.5f, 1f));
+        creatures.add(cat);
+
+        Creature_TheRake rake = new Creature_TheRake("the_rake");
+        rake.setPosition(new Vector3f(16f, 0.9f, -16f));
+        attachCreatureVisual(rake, rakeColor, new Vector3f(0.6f, 0.9f, 0.6f));
+        creatures.add(rake);
+
         // Inyecta la linea de vision del mundo en los sentidos de todas las criaturas.
         for (Creature c : creatures) {
             c.injectLineOfSight(losChecker);
@@ -236,11 +258,26 @@ public final class Main extends SimpleApplication {
                 "God of Birds (negro, aereo: metete BAJO TECHO) y The Fugitive (rojo: te huele, pon distancia). Sobrevive 50 s.", 50f));
         waves.add(new WaveDefinition(3, "Ola 3 - El Desgarre",
                 "Bridge Worm (amarillo: NO te acerques a su zona) y Siren Head (metal: te OYE, no corras). Sobrevive 55 s.", 55f));
+        waves.add(new WaveDefinition(4, "Ola 4 - Lo que no se puede probar",
+                "Cartoon Cat (blanco) te ve SIEMPRE y es imparable. No luches: CORRE AL FARO (la torre brillante)."));
         waveManager.setWaves(waves);
         for (Creature c : creatures) {
             waveManager.registerCreature(c);
         }
-        waveManager.onWaveStarted((id, intro) -> showBanner("Ola " + id + ": " + intro));
+        waveManager.onWaveStarted((id, intro) -> {
+            showBanner("Ola " + id + ": " + intro);
+            if (id == 4) {
+                // Empieza el escape: te situa en un punto fijo, lejos del gato y con
+                // el faro a tiro. Recarga la stamina (adrenalina) para que puedas
+                // esprintar TODO el recorrido -> la carrera final es siempre ganable:
+                // ~36.9 m al faro = 3.35 s a sprint 11; presupuesto de sprint ~5 s.
+                playerBody.warp(escapeStart);
+                playerBody.setWalkDirection(Vector3f.ZERO);
+                player.getStamina().resetToFull();
+                wasAirborne = false;
+                fallApexY = escapeStart.y;
+            }
+        });
         waveManager.onAllWavesCompleted(() -> director.win()); // sobreviviste todas las olas
         waveManager.startGame();
 
@@ -287,6 +324,14 @@ public final class Main extends SimpleApplication {
         addBox(new Vector3f(SHELTER_MAX_X, 1.7f, SHELTER_MIN_Z), new Vector3f(0.2f, 1.7f, 0.2f), ColorRGBA.Gray);
         addBox(new Vector3f(SHELTER_MIN_X, 1.7f, SHELTER_MAX_Z), new Vector3f(0.2f, 1.7f, 0.2f), ColorRGBA.Gray);
         addBox(new Vector3f(SHELTER_MAX_X, 1.7f, SHELTER_MAX_Z), new Vector3f(0.2f, 1.7f, 0.2f), ColorRGBA.Gray);
+
+        // FARO (objetivo final): torre alta y brillante en la esquina noroeste.
+        float gx = (GOAL_MIN_X + GOAL_MAX_X) * 0.5f;
+        float gz = (GOAL_MIN_Z + GOAL_MAX_Z) * 0.5f;
+        addBox(new Vector3f(gx, 4f, gz), new Vector3f(1.5f, 4f, 1.5f),
+                new ColorRGBA(0.85f, 0.85f, 0.75f, 1f));           // fuste palido
+        addBox(new Vector3f(gx, 8.4f, gz), new Vector3f(1.1f, 0.6f, 1.1f),
+                new ColorRGBA(1f, 0.95f, 0.5f, 1f));               // faro (amarillo brillante)
 
         // Luces
         DirectionalLight sun = new DirectionalLight();
@@ -467,6 +512,16 @@ public final class Main extends SimpleApplication {
                 && foot.y < 3.4f; // bajo el techo, no encima
         player.setSheltered(sheltered);
 
+        // --- Objetivo final (Ola 4): llegar al faro dispara uno de los 3 finales ---
+        if (waveManager.currentWaveId() == 4
+                && foot.x > GOAL_MIN_X && foot.x < GOAL_MAX_X
+                && foot.z > GOAL_MIN_Z && foot.z < GOAL_MAX_Z) {
+            director.winWithEnding(pickEnding());
+            playerBody.setWalkDirection(Vector3f.ZERO);
+            updateHud(false);
+            return; // llegaste: que ninguna criatura te mate en la misma meta
+        }
+
         // --- Criaturas: deteccion (Strategy) + contacto letal (interfaz Mortal) ---
         boolean threatened = false;
         for (Creature c : creatures) {
@@ -520,7 +575,15 @@ public final class Main extends SimpleApplication {
 
         String estado;
         switch (director.getState()) {
-            case WON -> estado = ">>> HAS SOBREVIVIDO A BEACON POINT <<<\nPulsa R para volver a jugar.\n\n";
+            case WON -> {
+                String fin = switch (director.getEnding()) {
+                    case FALSE_ESCAPE -> "FINAL 1 - Falsa Huida: escapas en bote, pero en el horizonte algo enorme se mueve hacia ti. Nunca hubo escape.";
+                    case ALANS_TRUTH -> "FINAL 2 - La Verdad de Alan: el faro era el cebo. Cartoon Cat sonrie detras de Alan: 'siempre fuiste la cena'.";
+                    case THE_LOOP -> "FINAL 3 - El Bucle: despiertas en la playa. El cadaver de la arena eres tu. Ya paso infinitas veces.";
+                    default -> "Sobreviviste todas las olas... por ahora.";
+                };
+                estado = ">>> LLEGASTE AL FARO <<<\n" + fin + "\nPulsa R para volver a jugar.\n\n";
+            }
             case LOST -> estado = ">>> GAME OVER: te quebraste <<<\nPulsa R para volver a jugar.\n\n";
             default -> estado = "";
         }
@@ -538,6 +601,8 @@ public final class Main extends SimpleApplication {
                 + "   Refugio: " + (player.isSheltered() ? "SI" : "no") + "\n"
                 + "Ola actual: " + waveManager.currentWaveId()
                 + "   Enemigos: " + activos + " (persiguiendo: " + persiguiendo + ", buscando: " + buscando + ")\n"
+                + (waveManager.currentWaveId() == 4 && director.isPlaying()
+                        ? ">> OBJETIVO: corre al FARO (torre amarilla brillante, esquina)\n" : "")
                 + "WASD mover - Shift correr - Space saltar - Ctrl agacharse - C respiracion - E interactuar - N siguiente ola\n"
                 + (banner.isEmpty() ? "" : "\n>> " + banner);
         hud.setText(text);
@@ -550,6 +615,17 @@ public final class Main extends SimpleApplication {
     private void showBanner(String message) {
         banner = message;
         bannerTimer = 3f;
+    }
+
+    /** Elige el final segun como llegaste al faro (usa los sistemas: cordura/muertes). */
+    private GameDirector.Ending pickEnding() {
+        if (player.getSanity().normalized() < 0.30f) {
+            return GameDirector.Ending.THE_LOOP;      // te quebraste: el bucle (manda)
+        }
+        if (director.getDeaths() == 0) {
+            return GameDirector.Ending.FALSE_ESCAPE;   // llegaste intacto: falsa huida
+        }
+        return GameDirector.Ending.ALANS_TRUTH;         // por los pelos: la verdad de Alan
     }
 
     /** Vuelve a empezar desde la Ola 0 tras ganar o perder. */

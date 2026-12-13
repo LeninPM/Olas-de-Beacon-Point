@@ -11,7 +11,11 @@ public final class GameDirector {
 
     public enum State { PLAYING, WON, LOST }
 
+    /** Los 3 finales (se elige segun como jugaste al llegar al faro). */
+    public enum Ending { NONE, FALSE_ESCAPE, ALANS_TRUTH, THE_LOOP }
+
     private State state = State.PLAYING;
+    private Ending ending = Ending.NONE;
     private int deaths = 0;
     private final int maxDeaths;
 
@@ -46,15 +50,28 @@ public final class GameDirector {
         }
     }
 
-    /** Sobreviviste todas las olas. */
+    /** Sobreviviste todas las olas (sin final concreto; p. ej. atajo de prueba). */
     public void win() {
         if (state == State.PLAYING) {
             state = State.WON;
         }
     }
 
+    /** Llegaste al faro: ganas con uno de los 3 finales (NONE/null no es valido). */
+    public void winWithEnding(Ending e) {
+        if (state == State.PLAYING && e != null && e != Ending.NONE) {
+            state = State.WON;
+            ending = e;
+        }
+    }
+
+    public Ending getEnding() {
+        return ending;
+    }
+
     public void reset() {
         state = State.PLAYING;
+        ending = Ending.NONE;
         deaths = 0;
     }
 }
