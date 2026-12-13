@@ -24,6 +24,7 @@ dependencies {
     implementation "org.jmonkeyengine:jme3-desktop:${jmeVersion}"
     implementation "org.jmonkeyengine:jme3-lwjgl3:${jmeVersion}" // backend LWJGL 3 (ventana + input)
     implementation "org.jmonkeyengine:jme3-jbullet:${jmeVersion}" // fisica (jBullet, Java puro, sin nativos)
+    implementation "org.jmonkeyengine:jme3-effects:${jmeVersion}" // post-proceso: niebla (FogFilter)
 }
 
 application {

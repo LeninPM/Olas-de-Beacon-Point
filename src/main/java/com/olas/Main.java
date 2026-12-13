@@ -12,10 +12,15 @@ import com.jme3.input.controls.ActionListener;
 import com.jme3.input.controls.KeyTrigger;
 import com.jme3.light.AmbientLight;
 import com.jme3.light.DirectionalLight;
+import com.jme3.light.PointLight;
+import com.jme3.light.SpotLight;
 import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
+import com.jme3.math.FastMath;
 import com.jme3.math.Ray;
 import com.jme3.math.Vector3f;
+import com.jme3.post.FilterPostProcessor;
+import com.jme3.post.filters.FogFilter;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Node;
 import com.jme3.scene.shape.Box;
@@ -72,6 +77,9 @@ public final class Main extends SimpleApplication {
     private BulletAppState bulletAppState;
     private Node obstacles;            // geometria que bloquea la vista (suelo, paredes, cajas)
     private LineOfSightChecker losChecker;
+    private SpotLight flashlight;      // linterna que sigue a la camara
+    private boolean flashlightOn = true;
+    private final ColorRGBA flashlightColor = new ColorRGBA(1f, 0.97f, 0.85f, 1f); // luz calida
     private Node playerNode;
     private BetterCharacterControl playerBody;
 
@@ -293,6 +301,7 @@ public final class Main extends SimpleApplication {
         waveManager.startGame();
 
         buildDocuments();
+        setupAtmosphere();
         setupInput();
         setupHud();
 
@@ -345,15 +354,44 @@ public final class Main extends SimpleApplication {
         addBox(new Vector3f(gx, 8.4f, gz), new Vector3f(1.1f, 0.6f, 1.1f),
                 new ColorRGBA(1f, 0.95f, 0.5f, 1f));               // faro (amarillo brillante)
 
-        // Luces
+        // El faro EMITE luz: un beacon calido visible en la oscuridad (te guia a el).
+        PointLight beacon = new PointLight();
+        beacon.setPosition(new Vector3f(gx, 8.4f, gz));
+        beacon.setColor(new ColorRGBA(1f, 0.9f, 0.5f, 1f).mult(2f));
+        beacon.setRadius(45f);
+        rootNode.addLight(beacon);
+
+        // Luces de NOCHE CERRADA: casi todo a oscuras; ves sobre todo con la linterna.
         DirectionalLight sun = new DirectionalLight();
         sun.setDirection(new Vector3f(-0.5f, -0.9f, -0.4f).normalizeLocal());
-        sun.setColor(ColorRGBA.White.mult(0.6f));
+        sun.setColor(ColorRGBA.White.mult(0.10f)); // leve luz de luna
         rootNode.addLight(sun);
 
         AmbientLight ambient = new AmbientLight();
-        ambient.setColor(ColorRGBA.White.mult(0.25f));
+        ambient.setColor(ColorRGBA.White.mult(0.05f)); // minimo para no quedar 100% ciego
         rootNode.addLight(ambient);
+    }
+
+    /** Niebla nocturna + linterna que sigue a la camara. */
+    private void setupAtmosphere() {
+        // Niebla: limita la vision a pocos metros (envuelve la escena en penumbra).
+        FilterPostProcessor fpp = new FilterPostProcessor(assetManager);
+        FogFilter fog = new FogFilter();
+        fog.setFogColor(new ColorRGBA(0.02f, 0.02f, 0.05f, 1f)); // color de la noche
+        fog.setFogDistance(35f);  // a partir de aqui la niebla domina
+        fog.setFogDensity(2.2f);  // densidad (sube para niebla mas cerrada)
+        fpp.addFilter(fog);
+        viewPort.addProcessor(fpp);
+
+        // Linterna: un foco estrecho que sale de la camara (se actualiza cada frame).
+        flashlight = new SpotLight();
+        flashlight.setSpotRange(26f);
+        flashlight.setSpotInnerAngle(12f * FastMath.DEG_TO_RAD);
+        flashlight.setSpotOuterAngle(24f * FastMath.DEG_TO_RAD);
+        flashlight.setColor(flashlightColor);
+        flashlight.setPosition(cam.getLocation());
+        flashlight.setDirection(cam.getDirection());
+        rootNode.addLight(flashlight);
     }
 
     private Material litMaterial(ColorRGBA color) {
@@ -431,6 +469,7 @@ public final class Main extends SimpleApplication {
         inputManager.addMapping("Interact", new KeyTrigger(KeyInput.KEY_E));
         inputManager.addMapping("NextWave", new KeyTrigger(KeyInput.KEY_N)); // avanzar ola (prueba)
         inputManager.addMapping("Restart", new KeyTrigger(KeyInput.KEY_R));  // reiniciar al terminar
+        inputManager.addMapping("Flashlight", new KeyTrigger(KeyInput.KEY_F)); // linterna on/off
 
         ActionListener listener = (name, pressed, tpf) -> {
             switch (name) {
@@ -470,12 +509,18 @@ public final class Main extends SimpleApplication {
                         restartGame();
                     }
                 }
+                case "Flashlight" -> {
+                    if (pressed) {
+                        flashlightOn = !flashlightOn;
+                        flashlight.setColor(flashlightOn ? flashlightColor : ColorRGBA.Black);
+                    }
+                }
                 default -> { }
             }
         };
         inputManager.addListener(listener,
                 "Forward", "Back", "Left", "Right", "Jump",
-                "Sprint", "HoldBreath", "Crouch", "Interact", "NextWave", "Restart");
+                "Sprint", "HoldBreath", "Crouch", "Interact", "NextWave", "Restart", "Flashlight");
     }
 
     private void setupHud() {
@@ -535,6 +580,10 @@ public final class Main extends SimpleApplication {
         // La camara sigue al cuerpo (ojos a la altura adecuada).
         float eye = player.isHidden() ? DUCK_EYE : EYE_HEIGHT;
         cam.setLocation(playerNode.getWorldTranslation().add(0f, eye, 0f));
+
+        // La linterna sale de la camara.
+        flashlight.setPosition(cam.getLocation());
+        flashlight.setDirection(cam.getDirection());
 
         // --- Muerte por caida ---
         float y = playerNode.getWorldTranslation().y;
@@ -680,7 +729,7 @@ public final class Main extends SimpleApplication {
                         ? ">> OBJETIVO: corre al FARO (torre amarilla brillante, esquina)\n" : "")
                 + "Documentos: " + leidos + "/" + documents.size()
                 + (nearbyDoc != null && readingDoc == null ? "   [E] leer: " + nearbyDoc.getTitle() : "") + "\n"
-                + "WASD mover - Shift correr - Space saltar - Ctrl agacharse - C respiracion - E leer nota - N siguiente ola\n"
+                + "WASD mover - Shift correr - Space saltar - Ctrl agacharse - C respiracion - F linterna - E leer nota - N siguiente ola\n"
                 + (readingDoc != null ? "\n[ " + readingDoc.getTitle() + " ]\n" + readingDoc.getBody() + "\n" : "")
                 + (banner.isEmpty() ? "" : "\n>> " + banner);
         hud.setText(text);
