@@ -376,13 +376,9 @@ public final class Main extends SimpleApplication {
             if (!c.isActive()) {
                 continue;
             }
-            c.update(tpf);
-            if (c.sensesTarget(player)) {
-                c.setState(CreatureState.CHASING);
-                c.moveToward(player.getPerceptionLocation(), tpf); // te persigue
+            CreatureState st = c.think(player, tpf); // FSM: chase / search / return
+            if (st == CreatureState.CHASING) {
                 threatened = true;
-            } else if (c.getState() == CreatureState.CHASING) {
-                c.setState(CreatureState.SEARCHING);
             }
             if (c.isHostile() && player.isAlive() && c.isContacting(player.getPerceptionLocation())) {
                 player.killInstantly(DeathCause.CREATURE_CONTACT);
@@ -409,11 +405,14 @@ public final class Main extends SimpleApplication {
     private void updateHud(boolean threatened) {
         int activos = 0;
         int persiguiendo = 0;
+        int buscando = 0;
         for (Creature c : creatures) {
             if (c.isActive()) {
                 activos++;
                 if (c.getState() == CreatureState.CHASING) {
                     persiguiendo++;
+                } else if (c.getState() == CreatureState.SEARCHING) {
+                    buscando++;
                 }
             }
         }
@@ -427,7 +426,7 @@ public final class Main extends SimpleApplication {
                 + "Sigilo: " + (player.isHidden() ? "AGACHADO" : "de pie")
                 + "   Respiracion: " + (player.isHoldingBreath() ? "contenida" : "normal") + "\n"
                 + "Ola actual: " + waveManager.currentWaveId()
-                + "   Enemigos: " + activos + " (persiguiendo: " + persiguiendo + ")\n"
+                + "   Enemigos: " + activos + " (persiguiendo: " + persiguiendo + ", buscando: " + buscando + ")\n"
                 + "WASD mover - Shift correr - Space saltar - Ctrl agacharse - C respiracion - E interactuar - N siguiente ola\n"
                 + (banner.isEmpty() ? "" : "\n>> " + banner);
         hud.setText(text);

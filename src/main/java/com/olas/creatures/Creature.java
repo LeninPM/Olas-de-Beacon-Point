@@ -38,6 +38,14 @@ public class Creature {
     protected CreatureState state = CreatureState.DORMANT;
     protected boolean active = false;
 
+    // --- Memoria de busqueda (estado SEARCHING) ---
+    protected float searchDuration = 5f;          // segundos buscando antes de rendirse
+    private final Vector3f lastKnownTarget = new Vector3f();
+    private boolean hasLastKnown = false;
+    private float searchTimer = 0f;
+    private final Vector3f homePosition = new Vector3f();
+    private boolean homeSet = false;
+
     private Geometry spatial; // visual (se asigna al construir la escena)
 
     public Creature(String id) {
@@ -67,6 +75,48 @@ public class Creature {
     /** Llamado cada frame por el bucle del juego mientras esta activa. */
     public void update(float tpf) {
         // La base no se mueve; las subclases/IA (Fase 3) sobrescriben.
+    }
+
+    /**
+     * "Cerebro" por frame (FSM minima). Decide estado y movimiento:
+     *  - Si percibe al objetivo -> CHASING (va hacia el y recuerda su posicion).
+     *  - Si lo pierde -> SEARCHING: va a la ultima posicion conocida un tiempo;
+     *    si llega o se agota searchDuration sin reencontrarlo -> se rinde.
+     *  - Al rendirse -> RETURNING a su sitio; al llegar -> IDLE.
+     * @return el estado resultante (lo usa el bucle para cordura/HUD).
+     */
+    public CreatureState think(Perceivable target, float tpf) {
+        if (sensesTarget(target)) {
+            lastKnownTarget.set(target.getPerceptionLocation());
+            hasLastKnown = true;
+            searchTimer = 0f;
+            setState(CreatureState.CHASING);
+            moveToward(lastKnownTarget, tpf);
+        } else if (state == CreatureState.CHASING || state == CreatureState.SEARCHING) {
+            setState(CreatureState.SEARCHING);
+            searchTimer += tpf;
+            if (hasLastKnown) {
+                moveToward(lastKnownTarget, tpf);
+                boolean reached = position.distance(lastKnownTarget) <= 1.0f;
+                if (reached || searchTimer >= searchDuration) {
+                    giveUp();
+                }
+            } else {
+                giveUp();
+            }
+        } else if (state == CreatureState.RETURNING) {
+            moveToward(homePosition, tpf);
+            if (position.distance(homePosition) <= 0.5f) {
+                setState(CreatureState.IDLE);
+            }
+        }
+        return state;
+    }
+
+    private void giveUp() {
+        hasLastKnown = false;
+        searchTimer = 0f;
+        setState(homeSet ? CreatureState.RETURNING : CreatureState.IDLE);
     }
 
     // ----- Deteccion (Strategy) -----
@@ -149,6 +199,10 @@ public class Creature {
     }
 
     public void setPosition(Vector3f p) {
+        if (!homeSet) {
+            homePosition.set(p); // la primera colocacion (spawn) fija su "casa"
+            homeSet = true;
+        }
         position.set(p);
         if (spatial != null) {
             spatial.setLocalTranslation(position);

@@ -16,7 +16,8 @@ public final class Creature_Watcher extends Creature {
         this.threatLevel = 4;
         this.hostile = true;
         this.contactRadius = 2.0f;
-        this.moveSpeed = 5f; // rapido cuando te ve; rompe su vision para perderlo
+        this.moveSpeed = 5f;     // rapido cuando te ve; rompe su vision para perderlo
+        this.searchDuration = 7f; // insiste: te busca mas tiempo tras perderte
 
         // Solo vista: largo alcance, cono estrecho, depende de linea de vision.
         senses.add(new SightSense(28f, 45f));

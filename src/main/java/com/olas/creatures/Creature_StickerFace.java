@@ -16,7 +16,8 @@ public final class Creature_StickerFace extends Creature {
         this.threatLevel = 3;
         this.hostile = true;
         this.contactRadius = 2.0f;
-        this.moveSpeed = 2.5f; // lento: se escapa corriendo
+        this.moveSpeed = 2.5f;   // lento: se escapa corriendo
+        this.searchDuration = 4f; // busca poco y se rinde
 
         // Caza por vista (cono amplio) u oido.
         senses.add(new SightSense(18f, 70f));
