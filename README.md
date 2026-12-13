@@ -1,126 +1,108 @@
 # Olas de Beacon Point — Fase 1 (Foundation)
 
 Survival horror de evasión en primera persona (universo Trevor Henderson).
-**MVP: Olas 0-4.** Motor: **Unreal Engine 5.4** · Backend: **C++** · Objetivo: 1080p @ 60 FPS.
+**MVP: Olas 0-4.** Lenguaje: **Java 21** · Motor: **jMonkeyEngine 3.10** · Build: **Gradle**.
+
+> **Por qué Java/jME:** se buscó un stack **ligero y escalable** sin depender de Unreal Engine
+> (50 GB+). jMonkeyEngine es 3D, open-source y se corre desde cualquier IDE con solo un JDK.
+> La versión anterior en **Unreal Engine 5 / C++** se conserva en [`legacy-ue5/`](legacy-ue5/).
 
 > Documentos de diseño: ver [`docs/game-spec.md`](docs/game-spec.md),
 > [`docs/creatures-mvp.md`](docs/creatures-mvp.md), [`docs/game-architecture.json`](docs/game-architecture.json),
-> [`docs/narrative-extreme.md`](docs/narrative-extreme.md).
+> [`docs/narrative-extreme.md`](docs/narrative-extreme.md) · Arquitectura: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+
+---
+
+## 🚀 Cómo correrlo (solo necesitas un JDK 21)
+
+```bash
+./gradlew run
+```
+
+Eso es todo. El **Gradle wrapper** descarga Gradle y las dependencias de jME la primera vez;
+no hay que instalar Gradle ni jME aparte. Se abre una ventana y ya puedes jugar la Fase 1.
+
+| Tarea | Comando |
+|---|---|
+| Jugar | `./gradlew run` |
+| Solo compilar | `./gradlew build` |
+| Limpiar | `./gradlew clean` |
+
+**Requisito único:** JDK 21 (ya lo tienes: `C:\Program Files\Java\jdk-21`). En Windows PowerShell usa `.\gradlew.bat run`.
+
+### Controles
+| Tecla | Acción |
+|---|---|
+| **WASD** | Moverte |
+| **Ratón** | Mirar |
+| **Shift** | Correr (gasta stamina) |
+| **Ctrl** | Esconderte (invisible para la Vista) |
+| **C** | Contener la respiración (silencia el Oído) |
+| **E** | Interactuar (stub) |
+
+Arriba a la izquierda hay un **HUD de debug** (vida, stamina, cordura, sigilo, ola).
+Acércate al **cubo rojo** (criatura de prueba): te detecta por Vista/Oído, baja tu cordura
+y, al tocarte, **mueres → respawn en el checkpoint**.
 
 ---
 
 ## ✅ Qué incluye esta Fase 1
 
-Foundation jugable y limpia sobre la que se construyen las olas:
-
-| Sistema | Clase C++ | Estado |
+| Sistema | Clase Java | Estado |
 |---|---|---|
-| Jugador FPS (mov., sprint, crouch, esconderse, contener respiración, muerte instantánea, fall damage) | `AOlasPlayerCharacter` | ✔ |
-| Stamina (drena al correr, se agota, se regenera) | `UStaminaComponent` | ✔ |
-| Sanidad mental (baja con amenazas, alimenta post-proceso/audio) | `USanityComponent` | ✔ |
-| Base de criaturas (sentidos intercambiables, threat level, FSM, contacto letal) | `AOlasCreature` (abstract) | ✔ |
-| Sentidos como estrategias (Vista/Oído/Olfato) | `UOlasSense` + subclases | ✔ |
-| Interfaces de dominio (percibible / mortal) | `IOlasPerceivable`, `IOlasMortal` | ✔ |
-| Ejemplo de criatura heredada (Wave 0, benevolente) | `ACreature_LongHorse` | ✔ |
-| Criatura de prueba (hostil, visible, se spawnea sola) | `ACreature_TestDummy` | ✔ |
-| Progresión de olas data-driven | `AOlasWaveManager` + `UOlasWaveDataAsset` | ✔ |
-| Checkpoints + respawn + hook de "audio fantasma" | `AOlasCheckpointManager` + `AOlasCheckpoint` | ✔ |
-| Escenario autoconstruido por código (suelo/cajas/luces) | `AOlasGreyboxArena` | ✔ |
-| Composition root (construye y cablea TODO en código) | `AOlasGameMode` | ✔ |
+| Jugador FPS (mover, correr, esconderse, contener respiración, muerte instantánea) | `player.Player` | ✔ |
+| Stamina (drena al correr, se agota, regenera) | `player.StaminaComponent` | ✔ |
+| Cordura (baja con amenazas, se recupera) | `player.SanityComponent` | ✔ |
+| Base de criaturas (sentidos intercambiables, FSM, contacto letal) | `creatures.Creature` | ✔ |
+| Sentidos como estrategias (Vista/Oído/Olfato) | `creatures.senses.*` | ✔ |
+| Interfaces de dominio (percibible / mortal) | `domain.Perceivable`, `domain.Mortal` | ✔ |
+| Criatura de prueba (hostil, visible) | `creatures.TestDummy` | ✔ |
+| Progresión de olas data-driven | `wave.WaveManager` + `wave.WaveDefinition` | ✔ |
+| Checkpoints + respawn + hook de "audio fantasma" | `world.CheckpointManager` | ✔ |
+| Composition root (construye y cablea TODO) | `Main` | ✔ |
 
-Arquitectura: **C++ para la lógica core**, **Blueprint para el contenido/FX** (los BP heredan de estas clases). Aplica **SOLID** y patrones (Strategy, Observer, Template Method, State, Composition Root). Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
-
-> **Novedad:** el juego se construye **a puro código**. No hace falta crear mapa, colocar actores ni assets: al dar **Play en un nivel vacío**, el `AOlasGameMode` genera suelo, luces, PlayerStart, managers, las olas y una criatura de prueba.
+Aplica **SOLID** y patrones (**Strategy** para sentidos, **Observer** para eventos,
+**Template Method** en los hooks de criatura, **State** para el FSM, **Composition Root**).
+Detalle en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
 ```
-Source/OlasBeaconPoint/
-├── Public/  Private/
-│   ├── Core/        OlasTypes.h · OlasGameMode (composition root)
-│   ├── Interfaces/  OlasInterfaces (IOlasPerceivable · IOlasMortal)
-│   ├── Player/      OlasPlayerCharacter
-│   ├── Components/  StaminaComponent · SanityComponent
-│   ├── Creatures/   OlasCreature (base) · Creature_LongHorse · Creature_TestDummy
-│   │   └── Senses/  OlasSense (base) · Sight/Hearing/Smell
-│   ├── Wave/        WaveManager · WaveDataAsset
-│   └── World/       OlasCheckpoint · CheckpointManager · OlasGreyboxArena
+src/main/java/com/olas/
+├── Main.java            (composition root: arma la escena y el juego por código)
+├── core/                DeathCause · CreatureState (enums)
+├── domain/              Perceivable · Mortal (interfaces → DIP/ISP)
+├── player/              Player · StaminaComponent · SanityComponent
+├── creatures/           Creature (base) · TestDummy
+│   └── senses/          Sense (Strategy) · Sight/Hearing/Smell
+├── wave/                WaveManager · WaveDefinition
+└── world/               Checkpoint · CheckpointManager
 ```
 
 ---
 
-## 🚀 Puesta en marcha
+## 🎧 Nota sobre el audio (importante)
+> El diseño menciona "grabaciones reales" de víctimas. Eso **no** se puede hacer: usar audio real
+> de personas sufriendo es ilegal y cruza el límite ético que tú mismo pusiste. Se logra el **mismo**
+> efecto con **actores de voz** + **foley** + librerías con licencia (Freesound CC0, etc.). El sistema
+> dinámico (síntesis + DSP guiado por la cordura) es idéntico; solo cambia de dónde sale el sample.
 
-### Paso 1 — Generar y compilar
-1. Necesitas **Visual Studio 2022** (workload "Game development with C++") + **UE 5.4**.
-2. Clic derecho en `OlasBeaconPoint.uproject` → **Generate Visual Studio project files**.
-3. Abre `OlasBeaconPoint.sln` → **Build** (Development Editor, Win64). O abre el `.uproject` directamente y acepta compilar.
-
-### Paso 2 — GameMode y mapa (¡nivel vacío basta!)
-- El GameMode global ya está fijado por `Config/DefaultEngine.ini` → `AOlasGameMode`.
-- **No necesitas crear un mapa ni colocar nada.** Abre un nivel vacío (o `File → New Level → Empty Level`) y dale **Play**: el GameMode autoconstruye suelo, cajas, luces, `PlayerStart`, managers, las olas y una criatura de prueba hostil.
-- Si prefieres apagar ese autoarmado (para usar tu propio mapa), en un BP hijo de `AOlasGameMode` desmarca `bBuildGreybox` / `bSpawnTestContent`.
-
-### Paso 3 — Input (¡ya funciona, sin crear assets!)
-Para esta prueba el input es **legacy** (teclado/ratón mapeado en `Config/DefaultInput.ini`), así que **no tienes que crear nada**. Controles:
-
-| Tecla | Acción |
-|---|---|
-| **WASD** / flechas | Moverte |
-| **Ratón** | Mirar |
-| **Shift** | Correr (gasta stamina) |
-| **Ctrl** | Agacharte |
-| **Espacio** | Saltar |
-| **C** | Contener la respiración |
-| **E** | Interactuar (stub) |
-
-> Verás en pantalla un **readout de debug** (stamina, sanidad, sprint, ruido, estado) — es la propiedad `bShowDebugReadout` del jugador; desmárcala para ocultarlo. Enhanced Input (con assets) queda para la fase de pulido.
-
-### Paso 4 — Olas y criaturas (ya se arman solas)
-No tienes que crear `DA_Waves`, ni colocar el WaveManager, ni los checkpoints: el composition root (`AOlasGameMode`) ya lo hace por código en `InitGame` (ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)). Cuando quieras contenido canónico, creas BPs hijos de las clases C++ y los colocas en tu propio mapa (apagando el autoarmado).
-
-### Paso 5 — Probar
-Play In Editor (nivel vacío). Deberías: caminar/correr (la stamina baja en el readout), agacharte, contener la respiración, saltar; acercarte al **cubo hostil** (criatura de prueba) y **morir al tocarlo** → respawn en el checkpoint. También hay una repisa alta para probar la **muerte por caída**.
+En jME el audio dinámico se hace con `AudioNode` + filtros/efectos del motor, controlados por
+`SanityComponent` (a menos cordura, más distorsión). Es trabajo de una fase posterior.
 
 ---
 
-## ❓ Respuestas a tus 4 preguntas
-
-### 1. ¿Qué placeholder assets necesito para testear?
-Nada de arte propio todavía. Para probar Fase 1:
-- **Jugador**: la cápsula + cámara ya bastan (FPS). Opcional: el Mannequin de UE.
-- **Criaturas**: usa **primitivas** (cubo/cilindro escalado) como `CreatureMesh`, o `SKM_Manny` con material rojo. La hitbox de contacto ya funciona sin malla.
-- **Nivel**: geometría del **Modeling Mode** o BSP/cubos (greybox). Un plano + cajas + un "puente" para probar caídas letales.
-- **Checkpoints**: los `AOlasCheckpoint` se ven con su `ArrowComponent`; no necesitan arte.
-- **Audio**: silencio o SFX libres de **Freesound** para probar los hooks.
-Regla: **greybox primero, arte después**. Todo el código funciona con primitivas.
-
-### 2. ¿Cómo estructurar el audio (víctimas suplicando + glitches)?
-> ⚠️ **Fuente del audio (importante):** el diseño dice "grabaciones reales". Eso **no** se puede hacer: usar audio real de personas sufriendo es ilegal (derechos + material de gente real) y cruza el límite ético que tú mismo pusiste. Se logra el **mismo** efecto (o mejor) con **actores de voz** + **foley** + librerías con licencia (Freesound CC0, Epidemic, etc.). El sistema de abajo es idéntico; solo cambia de dónde sale el sample.
-
-Arquitectura recomendada (Fase 4-5):
-- **MetaSounds** por criatura: un MetaSound genera el grito/sirena con parámetros en runtime (pitch, tiempo, cantidad de glitch). Así "distorsionas" sin pre-renderizar 100 variantes.
-- **Submix + Source Effects** para la capa de "ruptura de realidad": un `SoundSubmix` con `Submix Effect Chain` (bitcrusher, filtro, delay) cuyo *wet* se controla desde `USanityComponent::GetNormalized()` → a menos sanidad, más distorsión global.
-- **Audio fantasma en respawn**: el `AOlasCheckpointManager::OnPlayerRespawned(EDeathCause)` ya te da el gancho. Suscribe un "AudioDirector" que reproduzca el lamento correspondiente a la causa de la muerte anterior.
-- **Voz que te imita (Siren Head)**: pre-graba variantes con actor; NO uses la voz real del jugador. El efecto "esto suena como yo" se vende con procesamiento, no con captura real.
-- Deja en `Build.cs` los módulos `MetasoundEngine`/`AudioMixer` comentados; descoméntalos al llegar a esta fase.
-
-### 3. ¿Behavior Trees o AI custom para las criaturas?
-**Mixto, según la criatura:**
-- **Behavior Tree + Blackboard + AIPerception** para las que patrullan/persiguen/buscan: *Sticker Face, The Watcher, God of Birds, The Fugitive, Siren Head*. Es el estándar, se depura visualmente y encaja con el `AIPerceptionStimuliSource` que ya puse en el jugador.
-- **C++ custom (set-piece scriptado)** para las que no "razonan": *Long Horse* (presagio), *Bridge Worm* (emboscada temporizada), *Cartoon Cat* (persecución que ignora geometría). Son máquinas de estados a medida.
-- La base `AOlasCreature` sirve a ambos: trae un FSM + detección placeholder (`bUseBuiltInDetection`) que apagas cuando conectas un BT.
-
-### 4. ¿Blueprint o C++ para el WaveManager y la progresión?
-**C++ para el core, Blueprint para el contenido.** El `AOlasWaveManager` (C++) maneja estado/timers/activación — es lógica crítica, mejor tipada y testeable. La progresión es **data-driven** vía `UOlasWaveDataAsset`, así que ajustas olas/tiempos **sin recompilar**. Los enganches visuales (intro de ola, cambio de cielo, música) se hacen en Blueprint escuchando los delegates `OnWaveStarted/OnWaveCompleted/OnAllWavesCompleted`.
+## 🗺️ Siguiente
+- **Física + caminar con gravedad y colisión** (jME `BetterCharacterControl` + Bullet) → habilita muerte por caída.
+- **Línea de visión real** (raycast) en `SightSense` cuando haya geometría que bloquee.
+- Las 10 criaturas canónicas (subclases de `Creature`) y las olas 1-4.
+- IA de persecución (pathfinding/NavMesh de jME) para las criaturas que cazan.
+- Audio dinámico y post-proceso guiados por la cordura.
 
 ---
 
-## ⚙️ Notas de rendimiento (objetivo 1080p/60)
-- Lumen + Virtual Shadow Maps activados en `DefaultEngine.ini` (atmósfera). Vigila el coste en GPU media (RTX 3060).
-- Criaturas: activa `Tick` solo cuando están activadas; la base ya evita trabajo si `!bActivated`.
-- Draw calls < 1500/frame: usa Nanite en el entorno, instanciado para vegetación, y LODs en criaturas.
-
-## 🗺️ Siguiente (Fase 2 — Wave 0)
-Long Horse como aviso visual + Big Charlie (NPC amistoso) + primer checkpoint jugable end-to-end.
+## 🧱 Versión Unreal Engine (archivada)
+La implementación original en **UE5/C++** (con la misma arquitectura SOLID) está en
+[`legacy-ue5/`](legacy-ue5/). Se dejó de lado por el peso de Unreal, no por el diseño:
+los conceptos son los mismos y se portaron 1:1 a Java.
 
 ---
-*Última actualización: 2026-07-21*
+*Última actualización: 2026-12-13*

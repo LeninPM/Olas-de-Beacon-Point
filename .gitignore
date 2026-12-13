@@ -1,32 +1,38 @@
 # ==========================================================
-#  Unreal Engine 5 — archivos generados (NO versionar)
+#  Java / Gradle — archivos generados (NO versionar)
 # ==========================================================
-Binaries/
-Build/
-DerivedDataCache/
-Intermediate/
-Saved/
-Platforms/*/Binaries/
-Platforms/*/Intermediate/
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+*.class
+bin/
+out/
+hs_err_pid*.log
 
 # IDE
-.vs/
-.vscode/
 .idea/
-*.sln
-*.suo
-*.opensdf
-*.sdf
-*.VC.db
-*.VC.opendb
-*.xcodeproj
-*.xcworkspace
+*.iml
+.vscode/
+.vs/
+.project
+.classpath
+.settings/
 
 # OS
 Thumbs.db
 .DS_Store
 
 # ==========================================================
-#  SÍ se versiona: Source/, Config/, Content/ (.uasset/.umap),
-#  *.uproject, este .gitignore.
+#  Unreal Engine 5 (legacy-ue5/) — generados, NO versionar
+# ==========================================================
+legacy-ue5/Binaries/
+legacy-ue5/Build/
+legacy-ue5/DerivedDataCache/
+legacy-ue5/Intermediate/
+legacy-ue5/Saved/
+legacy-ue5/**/*.sln
+
+# ==========================================================
+#  SÍ se versiona: src/, build.gradle, settings.gradle,
+#  el Gradle wrapper, docs/, legacy-ue5/Source|Config|Content.
 # ==========================================================

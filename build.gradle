@@ -1,0 +1,35 @@
+// Olas de Beacon Point — build Java/jMonkeyEngine.
+// Correr:  ./gradlew run        (solo necesitas un JDK 21; el wrapper hace el resto)
+// Compilar: ./gradlew build
+
+plugins {
+    id 'application'
+}
+
+group = 'com.olas'
+version = '0.1.0'
+
+// Usa el JDK que ejecuta Gradle (tienes JDK 21). Sin toolchain para no provisionar nada.
+sourceCompatibility = JavaVersion.VERSION_21
+targetCompatibility = JavaVersion.VERSION_21
+
+repositories {
+    mavenCentral()
+}
+
+def jmeVersion = '3.10.0-stable'
+
+dependencies {
+    implementation "org.jmonkeyengine:jme3-core:${jmeVersion}"
+    implementation "org.jmonkeyengine:jme3-desktop:${jmeVersion}"
+    implementation "org.jmonkeyengine:jme3-lwjgl3:${jmeVersion}" // backend LWJGL 3 (ventana + input)
+}
+
+application {
+    mainClass = 'com.olas.Main'
+}
+
+tasks.named('run') {
+    // jME abre su propia ventana; no necesita argumentos.
+    description = 'Lanza Olas de Beacon Point (Fase 1).'
+}
