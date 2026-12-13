@@ -36,6 +36,7 @@ import com.olas.creatures.Creature_StickerFace;
 import com.olas.creatures.Creature_TheRake;
 import com.olas.creatures.Creature_Watcher;
 import com.olas.creatures.senses.LineOfSightChecker;
+import com.olas.narrative.RadioSystem;
 import com.olas.player.Player;
 import com.olas.wave.WaveDefinition;
 import com.olas.wave.WaveManager;
@@ -78,6 +79,7 @@ public final class Main extends SimpleApplication {
     private WaveManager waveManager;
     private CheckpointManager checkpointManager;
     private GameDirector director;
+    private RadioSystem radio;
     private final List<Creature> creatures = new ArrayList<>();
 
     private final List<Document> documents = new ArrayList<>();
@@ -156,6 +158,7 @@ public final class Main extends SimpleApplication {
 
         // Director de juego: cada muerte consume voluntad; agotarla = GAME OVER.
         director = new GameDirector(5);
+        radio = new RadioSystem(); // voz de Alan Graves
 
         player.onDied(cause -> {
             director.registerDeath();
@@ -166,6 +169,7 @@ public final class Main extends SimpleApplication {
             if (director.isPlaying()) {
                 int left = director.getMaxDeaths() - director.getDeaths();
                 showBanner("Has muerto (" + cause + "). Te queda voluntad para " + left + " muertes mas.");
+                radio.enqueue("...¿sigues ahi? Levantate. No pares.");
             }
         });
 
@@ -272,6 +276,7 @@ public final class Main extends SimpleApplication {
         }
         waveManager.onWaveStarted((id, intro) -> {
             showBanner("Ola " + id + ": " + intro);
+            enqueueRadioFor(id);
             if (id == 4) {
                 // Empieza el escape: te situa en un punto fijo, lejos del gato y con
                 // el faro a tiro. Recarga la stamina (adrenalina) para que puedas
@@ -499,6 +504,7 @@ public final class Main extends SimpleApplication {
         }
 
         waveManager.update(tpf); // temporizador de auto-avance de olas
+        radio.update(tpf);       // reproduce los mensajes de Alan encolados
 
         // --- Movimiento relativo a la camara, sobre el plano XZ ---
         Vector3f camDir = cam.getDirection().clone();
@@ -658,6 +664,7 @@ public final class Main extends SimpleApplication {
 
         String text = estado
                 + "OLAS DE BEACON POINT - Fase 1 (Java/jME)\n"
+                + (radio.hasMessage() ? "RADIO (Alan Graves): " + radio.current() + "\n" : "")
                 + "Vida: " + (player.isAlive() ? "VIVO" : "MUERTO")
                 + "   Voluntad: " + (director.getMaxDeaths() - director.getDeaths()) + "/" + director.getMaxDeaths() + "\n"
                 + "Stamina: " + pct(player.getStamina().normalized())
@@ -688,6 +695,29 @@ public final class Main extends SimpleApplication {
         bannerTimer = 3f;
     }
 
+    /** Encola los mensajes de Alan Graves para la ola que empieza. */
+    private void enqueueRadioFor(int waveId) {
+        switch (waveId) {
+            case 0 -> {
+                radio.enqueue("...prueba de sonido... soy Alan Graves. Si sigues vivo, escucha.");
+                radio.enqueue("Las olas vienen por turnos. Lo que ves ahora no muerde. Lo que sigue, si.");
+            }
+            case 1 -> radio.enqueue("Ola uno. Ya no estan de tu lado. Corre de los lentos, escondete del que observa.");
+            case 2 -> radio.enqueue("Ola dos. El del cielo no te suelta: metete bajo techo. Al rojo solo lo pierdes con distancia.");
+            case 3 -> {
+                radio.enqueue("Ola tres. No cruces por donde algo se arquea sobre el suelo.");
+                radio.enqueue("Y el de las sirenas te OYE. Silencio, o estas muerto.");
+                radio.enqueue("Dicen que hay salida en el faro. No se si creerlo.");
+            }
+            case 4 -> {
+                radio.enqueue("Esta aqui. Lo imposible. No luches, nadie puede.");
+                radio.enqueue("CORRE AL FARO. Te guio desde aqui.");
+                radio.enqueue("...¿o te estoy guiando hacia aqui?");
+            }
+            default -> { }
+        }
+    }
+
     /** Elige el final segun como llegaste al faro (usa los sistemas: cordura/muertes). */
     private GameDirector.Ending pickEnding() {
         if (player.getSanity().normalized() < 0.30f) {
@@ -712,6 +742,7 @@ public final class Main extends SimpleApplication {
         readingDoc = null;
         readingTimer = 0f;
         nearbyDoc = null;
+        radio.clear(); // se vuelve a llenar al arrancar la Ola 0 en restart
         for (Document d : documents) {
             d.resetRead();
         }
