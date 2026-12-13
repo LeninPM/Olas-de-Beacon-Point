@@ -9,6 +9,7 @@ public final class SightSense implements Sense {
 
     private final float range;
     private final float halfAngleDeg;
+    private LineOfSightChecker los; // inyectada por el mundo (opcional)
 
     public SightSense(float range, float halfAngleDeg) {
         this.range = range;
@@ -20,16 +21,24 @@ public final class SightSense implements Sense {
     }
 
     @Override
+    public void setLineOfSight(LineOfSightChecker los) {
+        this.los = los;
+    }
+
+    @Override
     public boolean canDetect(Vector3f observerPos, Vector3f observerForward, Perceivable target) {
         if (!target.isPerceivable() || target.isHiddenFromSight()) {
-            return false;
+            return false; // escondido = invisible para la Vista
         }
         Vector3f toTarget = target.getPerceptionLocation().subtract(observerPos);
         if (toTarget.length() > range) {
             return false;
         }
         float cosHalf = FastMath.cos(halfAngleDeg * FastMath.DEG_TO_RAD);
-        return observerForward.normalize().dot(toTarget.normalize()) >= cosHalf;
-        // NOTA: falta la linea de vision (raycast). Se anade cuando haya geometria que bloquee.
+        if (observerForward.normalize().dot(toTarget.normalize()) < cosHalf) {
+            return false; // fuera del cono de vision
+        }
+        // Linea de vision: si hay un obstaculo en medio, no lo ve.
+        return los == null || los.hasLineOfSight(observerPos, target.getPerceptionLocation());
     }
 }

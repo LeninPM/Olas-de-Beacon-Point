@@ -4,6 +4,7 @@ import com.jme3.app.SimpleApplication;
 import com.jme3.bullet.BulletAppState;
 import com.jme3.bullet.control.BetterCharacterControl;
 import com.jme3.bullet.control.RigidBodyControl;
+import com.jme3.collision.CollisionResults;
 import com.jme3.font.BitmapFont;
 import com.jme3.font.BitmapText;
 import com.jme3.input.KeyInput;
@@ -13,6 +14,7 @@ import com.jme3.light.AmbientLight;
 import com.jme3.light.DirectionalLight;
 import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
+import com.jme3.math.Ray;
 import com.jme3.math.Vector3f;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Node;
@@ -22,7 +24,10 @@ import com.jme3.system.AppSettings;
 import com.olas.core.CreatureState;
 import com.olas.core.DeathCause;
 import com.olas.creatures.Creature;
+import com.olas.creatures.Creature_StickerFace;
+import com.olas.creatures.Creature_Watcher;
 import com.olas.creatures.TestDummy;
+import com.olas.creatures.senses.LineOfSightChecker;
 import com.olas.player.Player;
 import com.olas.wave.WaveDefinition;
 import com.olas.wave.WaveManager;
@@ -47,6 +52,8 @@ public final class Main extends SimpleApplication {
     private static final float VOID_Y = -10f;       // caer bajo esto (al vacio) = muerte
 
     private BulletAppState bulletAppState;
+    private Node obstacles;            // geometria que bloquea la vista (suelo, paredes, cajas)
+    private LineOfSightChecker losChecker;
     private Node playerNode;
     private BetterCharacterControl playerBody;
 
@@ -86,7 +93,25 @@ public final class Main extends SimpleApplication {
         stateManager.attach(bulletAppState);
         // bulletAppState.setDebugEnabled(true); // descomenta para ver las formas de colision
 
+        // Nodo con todo lo que bloquea la vista (suelo, paredes, cajas).
+        obstacles = new Node("Obstacles");
+        rootNode.attachChild(obstacles);
         buildEnvironment();
+
+        // Linea de vision del mundo: lanza un rayo contra los obstaculos.
+        // Se inyecta en los sentidos de Vista (DIP): el sentido no conoce la escena.
+        losChecker = (from, to) -> {
+            Vector3f diff = to.subtract(from);
+            float dist = diff.length();
+            if (dist < 0.01f) {
+                return true;
+            }
+            Ray ray = new Ray(from, diff.normalizeLocal());
+            ray.setLimit(dist - 0.5f); // justo antes del objetivo
+            CollisionResults results = new CollisionResults();
+            obstacles.collideWith(ray, results);
+            return results.size() == 0; // nada en medio = hay linea de vision
+        };
 
         // --- Jugador: capsula fisica con gravedad ---
         playerNode = new Node("Player");
@@ -112,22 +137,49 @@ public final class Main extends SimpleApplication {
             showBanner("Has muerto (" + cause + "). Respawn en el checkpoint.");
         });
 
-        // --- Criatura de prueba (hostil, Wave 0) ---
+        // --- Ola 0: criatura de prueba (hostil, breve intro; auto-avanza) ---
         TestDummy dummy = new TestDummy("test_dummy");
         dummy.setPosition(new Vector3f(0f, 1f, -3f));
         dummy.faceToward(startPos);
-        attachCreatureVisual(dummy, ColorRGBA.Red);
+        attachCreatureVisual(dummy, ColorRGBA.Red, new Vector3f(0.6f, 1f, 0.6f));
         creatures.add(dummy);
+
+        // --- Ola 1: "The Scouts" (varias criaturas) ---
+        ColorRGBA stickerColor = ColorRGBA.Orange;
+        ColorRGBA watcherColor = new ColorRGBA(0.6f, 0.1f, 0.8f, 1f); // morado
+
+        Creature_StickerFace sticker1 = new Creature_StickerFace("sticker_1");
+        sticker1.setPosition(new Vector3f(-6f, 0.9f, -8f));
+        attachCreatureVisual(sticker1, stickerColor, new Vector3f(0.6f, 0.9f, 0.6f));
+        creatures.add(sticker1);
+
+        Creature_StickerFace sticker2 = new Creature_StickerFace("sticker_2");
+        sticker2.setPosition(new Vector3f(3f, 0.9f, -10f));
+        attachCreatureVisual(sticker2, stickerColor, new Vector3f(0.6f, 0.9f, 0.6f));
+        creatures.add(sticker2);
+
+        Creature_Watcher watcher = new Creature_Watcher("watcher_1");
+        watcher.setPosition(new Vector3f(-12f, 1.6f, -14f));
+        attachCreatureVisual(watcher, watcherColor, new Vector3f(0.5f, 1.6f, 0.5f));
+        creatures.add(watcher);
+
+        // Inyecta la linea de vision del mundo en los sentidos de todas las criaturas.
+        for (Creature c : creatures) {
+            c.injectLineOfSight(losChecker);
+        }
 
         // --- Olas por codigo (data-driven en memoria) ---
         waveManager = new WaveManager();
         List<WaveDefinition> waves = new ArrayList<>();
-        waves.add(new WaveDefinition(0, "Wave 0 - Prueba", "Algo se mueve en Beacon Point..."));
+        waves.add(new WaveDefinition(0, "Ola 0 - Vigias", "Algo te observa... (la ola avanza sola en 10 s)", 10f));
+        waves.add(new WaveDefinition(1, "Ola 1 - Exploradores",
+                "Sticker Face (naranja, lento) y The Watcher (morado, te caza si te ve). Huye o escondete."));
         waveManager.setWaves(waves);
         for (Creature c : creatures) {
             waveManager.registerCreature(c);
         }
         waveManager.onWaveStarted((id, intro) -> showBanner("Ola " + id + ": " + intro));
+        waveManager.onAllWavesCompleted(() -> showBanner("Sobreviviste todas las olas de la demo."));
         waveManager.startGame();
 
         setupInput();
@@ -192,15 +244,15 @@ public final class Main extends SimpleApplication {
         Geometry g = new Geometry("Box", new Box(halfExtents.x, halfExtents.y, halfExtents.z));
         g.setMaterial(litMaterial(color));
         g.setLocalTranslation(pos);
-        rootNode.attachChild(g);
+        obstacles.attachChild(g); // bloquea vista + colision
         addStaticPhysics(g);
     }
 
-    private void attachCreatureVisual(Creature c, ColorRGBA color) {
-        Geometry g = new Geometry("Creature_" + c.getId(), new Box(0.6f, 1f, 0.6f));
+    private void attachCreatureVisual(Creature c, ColorRGBA color, Vector3f halfExtents) {
+        Geometry g = new Geometry("Creature_" + c.getId(), new Box(halfExtents.x, halfExtents.y, halfExtents.z));
         g.setMaterial(litMaterial(color));
         g.setLocalTranslation(c.getPosition());
-        rootNode.attachChild(g);
+        rootNode.attachChild(g); // las criaturas NO bloquean la vista entre si
         c.setSpatial(g);
     }
 
@@ -216,6 +268,7 @@ public final class Main extends SimpleApplication {
         inputManager.addMapping("HoldBreath", new KeyTrigger(KeyInput.KEY_C));
         inputManager.addMapping("Crouch", new KeyTrigger(KeyInput.KEY_LCONTROL));
         inputManager.addMapping("Interact", new KeyTrigger(KeyInput.KEY_E));
+        inputManager.addMapping("NextWave", new KeyTrigger(KeyInput.KEY_N)); // avanzar ola (prueba)
 
         ActionListener listener = (name, pressed, tpf) -> {
             switch (name) {
@@ -239,12 +292,17 @@ public final class Main extends SimpleApplication {
                         showBanner("Interactuar (stub)");
                     }
                 }
+                case "NextWave" -> {
+                    if (pressed) {
+                        waveManager.completeCurrentWave();
+                    }
+                }
                 default -> { }
             }
         };
         inputManager.addListener(listener,
                 "Forward", "Back", "Left", "Right", "Jump",
-                "Sprint", "HoldBreath", "Crouch", "Interact");
+                "Sprint", "HoldBreath", "Crouch", "Interact", "NextWave");
     }
 
     private void setupHud() {
@@ -263,6 +321,8 @@ public final class Main extends SimpleApplication {
         if (player == null) {
             return;
         }
+
+        waveManager.update(tpf); // temporizador de auto-avance de olas
 
         // --- Movimiento relativo a la camara, sobre el plano XZ ---
         Vector3f camDir = cam.getDirection().clone();
@@ -347,6 +407,17 @@ public final class Main extends SimpleApplication {
     }
 
     private void updateHud(boolean threatened) {
+        int activos = 0;
+        int persiguiendo = 0;
+        for (Creature c : creatures) {
+            if (c.isActive()) {
+                activos++;
+                if (c.getState() == CreatureState.CHASING) {
+                    persiguiendo++;
+                }
+            }
+        }
+
         String text = "OLAS DE BEACON POINT - Fase 1 (Java/jME)\n"
                 + "Vida: " + (player.isAlive() ? "VIVO" : "MUERTO") + "\n"
                 + "Stamina: " + pct(player.getStamina().normalized())
@@ -355,8 +426,9 @@ public final class Main extends SimpleApplication {
                 + (threatened ? " (amenaza cerca)" : "") + "\n"
                 + "Sigilo: " + (player.isHidden() ? "AGACHADO" : "de pie")
                 + "   Respiracion: " + (player.isHoldingBreath() ? "contenida" : "normal") + "\n"
-                + "Ola actual: " + waveManager.currentWaveId() + "\n"
-                + "WASD mover - Shift correr - Space saltar - Ctrl agacharse - C respiracion - E interactuar\n"
+                + "Ola actual: " + waveManager.currentWaveId()
+                + "   Enemigos: " + activos + " (persiguiendo: " + persiguiendo + ")\n"
+                + "WASD mover - Shift correr - Space saltar - Ctrl agacharse - C respiracion - E interactuar - N siguiente ola\n"
                 + (banner.isEmpty() ? "" : "\n>> " + banner);
         hud.setText(text);
     }

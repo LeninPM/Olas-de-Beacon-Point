@@ -2,7 +2,9 @@ package com.olas.creatures;
 
 import com.jme3.math.Vector3f;
 import com.jme3.scene.Geometry;
+import com.jme3.scene.Spatial;
 import com.olas.core.CreatureState;
+import com.olas.creatures.senses.LineOfSightChecker;
 import com.olas.creatures.senses.Sense;
 import com.olas.domain.Mortal;
 import com.olas.domain.Perceivable;
@@ -49,6 +51,7 @@ public class Creature {
             return;
         }
         active = newActive;
+        updateVisibility();
         if (active) {
             setState(CreatureState.IDLE);
             onActivated();
@@ -76,6 +79,13 @@ public class Creature {
             }
         }
         return false;
+    }
+
+    /** El composition root inyecta la linea de vision del mundo en los sentidos. */
+    public void injectLineOfSight(LineOfSightChecker los) {
+        for (Sense sense : senses) {
+            sense.setLineOfSight(los);
+        }
     }
 
     /** True si el objetivo esta dentro del radio de contacto letal. */
@@ -156,5 +166,13 @@ public class Creature {
 
     public void setSpatial(Geometry g) {
         this.spatial = g;
+        updateVisibility();
+    }
+
+    /** Oculta la criatura mientras no esta activa (aparece al empezar su ola). */
+    private void updateVisibility() {
+        if (spatial != null) {
+            spatial.setCullHint(active ? Spatial.CullHint.Dynamic : Spatial.CullHint.Always);
+        }
     }
 }

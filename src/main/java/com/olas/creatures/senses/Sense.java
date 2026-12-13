@@ -25,4 +25,11 @@ public interface Sense {
     default String label() {
         return getClass().getSimpleName();
     }
+
+    /**
+     * Inyecta la comprobacion de linea de vision del mundo. Por defecto no-op:
+     * solo los sentidos que la necesitan (la Vista) la usan.
+     */
+    default void setLineOfSight(LineOfSightChecker los) {
+    }
 }
