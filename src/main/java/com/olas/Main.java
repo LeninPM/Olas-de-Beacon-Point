@@ -40,6 +40,7 @@ import com.olas.player.Player;
 import com.olas.wave.WaveDefinition;
 import com.olas.wave.WaveManager;
 import com.olas.world.CheckpointManager;
+import com.olas.world.Document;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -78,6 +79,11 @@ public final class Main extends SimpleApplication {
     private CheckpointManager checkpointManager;
     private GameDirector director;
     private final List<Creature> creatures = new ArrayList<>();
+
+    private final List<Document> documents = new ArrayList<>();
+    private Document readingDoc;   // nota que se esta leyendo ahora (o null)
+    private float readingTimer = 0f;
+    private Document nearbyDoc;    // nota al alcance para pulsar [E] (o null)
 
     private BitmapText hud;
     private String banner = "";
@@ -281,6 +287,7 @@ public final class Main extends SimpleApplication {
         waveManager.onAllWavesCompleted(() -> director.win()); // sobreviviste todas las olas
         waveManager.startGame();
 
+        buildDocuments();
         setupInput();
         setupHud();
 
@@ -377,6 +384,34 @@ public final class Main extends SimpleApplication {
         c.setSpatial(g);
     }
 
+    // ------------------------------------------------------------- Documentos ----
+
+    private void buildDocuments() {
+        addDocument(new Document("doc_beach", "Nota en la arena",
+                "Dia 0. Desperte en la playa, no se como llegue.\n"
+                        + "Long Horse me miro fijo; creo que me salvo.\n"
+                        + "Algo peor viene. Si lees esto: VETE de Beacon Point.",
+                new Vector3f(0f, 0.5f, 8f), 3f));
+        addDocument(new Document("doc_watcher", "Pagina arrancada",
+                "Me encerre 12 horas. Lo veia por la ventana.\n"
+                        + "Solo observaba. Cruzamos la mirada y algo tiro de mi pecho.\n"
+                        + "Ya no puedo mirarme al espejo.",
+                new Vector3f(-4f, 0.5f, 2f), 3f));
+        addDocument(new Document("doc_forest", "Diario mojado",
+                "Encontre lo que queda de Marcus en el bosque.\n"
+                        + "Tres dias. No queda casi nada. El olor.\n"
+                        + "El Fugitivo no se cansa: no te escondes, te huele.",
+                new Vector3f(-10f, 0.5f, 4f), 3f));
+    }
+
+    private void addDocument(Document d) {
+        documents.add(d);
+        Geometry g = new Geometry("Doc_" + d.getId(), new Box(0.3f, 0.4f, 0.3f));
+        g.setMaterial(litMaterial(new ColorRGBA(0.95f, 0.92f, 0.75f, 1f))); // papel palido
+        g.setLocalTranslation(d.getPosition());
+        rootNode.attachChild(g); // marcador (no bloquea la vista)
+    }
+
     // ----------------------------------------------------------------- Input ----
 
     private void setupInput() {
@@ -411,7 +446,13 @@ public final class Main extends SimpleApplication {
                 }
                 case "Interact" -> {
                     if (pressed) {
-                        showBanner("Interactuar (stub)");
+                        if (nearbyDoc != null) {
+                            readingDoc = nearbyDoc;
+                            readingTimer = 12f; // se muestra 12 s
+                            nearbyDoc.markRead();
+                        } else {
+                            showBanner("No hay nada que leer aqui.");
+                        }
                     }
                 }
                 case "NextWave" -> {
@@ -548,6 +589,26 @@ public final class Main extends SimpleApplication {
             player.getSanity().regen(tpf);
         }
 
+        // --- Cordura a 0: te quiebras (muerte; cuesta voluntad, respawn con cordura llena) ---
+        if (player.isAlive() && player.getSanity().normalized() <= 0f) {
+            player.killInstantly(DeathCause.SANITY);
+        }
+
+        // --- Documentos: nota al alcance + temporizador de lectura ---
+        nearbyDoc = null;
+        for (Document d : documents) {
+            if (d.isNear(foot)) {
+                nearbyDoc = d;
+                break;
+            }
+        }
+        if (readingTimer > 0f) {
+            readingTimer -= tpf;
+            if (readingTimer <= 0f) {
+                readingDoc = null;
+            }
+        }
+
         updateHud(threatened);
 
         if (bannerTimer > 0f) {
@@ -570,6 +631,13 @@ public final class Main extends SimpleApplication {
                 } else if (c.getState() == CreatureState.SEARCHING) {
                     buscando++;
                 }
+            }
+        }
+
+        int leidos = 0;
+        for (Document d : documents) {
+            if (d.isRead()) {
+                leidos++;
             }
         }
 
@@ -603,7 +671,10 @@ public final class Main extends SimpleApplication {
                 + "   Enemigos: " + activos + " (persiguiendo: " + persiguiendo + ", buscando: " + buscando + ")\n"
                 + (waveManager.currentWaveId() == 4 && director.isPlaying()
                         ? ">> OBJETIVO: corre al FARO (torre amarilla brillante, esquina)\n" : "")
-                + "WASD mover - Shift correr - Space saltar - Ctrl agacharse - C respiracion - E interactuar - N siguiente ola\n"
+                + "Documentos: " + leidos + "/" + documents.size()
+                + (nearbyDoc != null && readingDoc == null ? "   [E] leer: " + nearbyDoc.getTitle() : "") + "\n"
+                + "WASD mover - Shift correr - Space saltar - Ctrl agacharse - C respiracion - E leer nota - N siguiente ola\n"
+                + (readingDoc != null ? "\n[ " + readingDoc.getTitle() + " ]\n" + readingDoc.getBody() + "\n" : "")
                 + (banner.isEmpty() ? "" : "\n>> " + banner);
         hud.setText(text);
     }
@@ -638,6 +709,12 @@ public final class Main extends SimpleApplication {
         playerBody.setDucked(false);
         wasAirborne = false;
         fallApexY = startPos.y;
+        readingDoc = null;
+        readingTimer = 0f;
+        nearbyDoc = null;
+        for (Document d : documents) {
+            d.resetRead();
+        }
         for (Creature c : creatures) {
             c.resetToHome();
         }

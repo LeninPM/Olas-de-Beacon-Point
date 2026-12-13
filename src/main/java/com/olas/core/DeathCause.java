@@ -8,5 +8,6 @@ public enum DeathCause {
     UNKNOWN,
     CREATURE_CONTACT,
     FALL,
-    ENVIRONMENTAL
+    ENVIRONMENTAL,
+    SANITY // la cordura llego a 0: te quiebras
 }
