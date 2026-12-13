@@ -9,8 +9,7 @@ ACreature_LongHorse::ACreature_LongHorse()
 	WaveId = 0;
 	ThreatLevel = 0;
 	bIsHostile = false;              // Benevolente: el contacto NO mata.
-	DetectionSenses = 0;             // No "caza": no detecta al jugador.
-	bUseBuiltInDetection = false;    // No necesita deteccion; es un presagio visual.
+	bUseBuiltInDetection = false;    // No "caza": sin sentidos, es un presagio visual.
 }
 
 void ACreature_LongHorse::OnActivated_Implementation()

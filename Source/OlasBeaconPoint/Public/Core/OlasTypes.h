@@ -39,19 +39,9 @@ enum class ECreatureState : uint8
 	Returning   UMETA(DisplayName = "Returning")    // Volviendo a su zona/spawn
 };
 
-/**
- * Sentidos con los que una criatura puede detectar al jugador. Es un BITMASK:
- * una criatura puede combinar varios (ej. The Fugitive = Hearing | Smell).
- */
-UENUM(BlueprintType, meta = (Bitflags, UseEnumValuesAsMaskValuesInEditor = "true"))
-enum class EDetectionSense : uint8
-{
-	None    = 0        UMETA(Hidden),
-	Sight   = 1 << 0   UMETA(DisplayName = "Vista"),
-	Hearing = 1 << 1   UMETA(DisplayName = "Oido"),
-	Smell   = 1 << 2   UMETA(DisplayName = "Olfato")
-};
-ENUM_CLASS_FLAGS(EDetectionSense);
+// NOTA: el antiguo enum-bitmask EDetectionSense se elimino. Los sentidos ahora son
+// objetos (patron Strategy): ver UOlasSense y sus subclases en Creatures/Senses/.
+// Cada criatura compone los sentidos que necesita; anadir uno nuevo no toca este header (OCP).
 
 /** Causa de la muerte del jugador. Permite al sistema de respawn elegir el audio fantasma correcto. */
 UENUM(BlueprintType)

@@ -46,6 +46,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Olas|Waves")
 	void RegisterCreature(AOlasCreature* Creature);
 
+	/** Inyecta los datos de olas (permite construir las olas por codigo). */
+	UFUNCTION(BlueprintCallable, Category = "Olas|Waves")
+	void SetWaveData(UOlasWaveDataAsset* InWaveData) { WaveData = InWaveData; }
+
 	UFUNCTION(BlueprintPure, Category = "Olas|Waves")
 	int32 GetCurrentWaveId() const;
 

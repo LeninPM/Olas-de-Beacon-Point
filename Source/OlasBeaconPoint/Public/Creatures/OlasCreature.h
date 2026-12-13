@@ -9,7 +9,7 @@
 
 class UCapsuleComponent;
 class USkeletalMeshComponent;
-class AOlasPlayerCharacter;
+class UOlasSense;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCreatureStateChanged, ECreatureState, OldState, ECreatureState, NewState);
 
@@ -84,14 +84,18 @@ protected:
 	void OnDeactivated();
 	virtual void OnDeactivated_Implementation() {}
 
-	/** Se llama al atrapar al jugador. La base ya ejecuta la muerte; extiende para FX/audio. */
+	/** Se llama al atrapar a la victima. La base ya ejecuta la muerte; extiende para FX/audio.
+	 *  Recibe AActor* (no la clase del jugador) para no acoplarse: DIP. */
 	UFUNCTION(BlueprintNativeEvent, Category = "Olas|Criatura")
-	void OnPlayerCaught(AOlasPlayerCharacter* Player);
-	virtual void OnPlayerCaught_Implementation(AOlasPlayerCharacter* Player) {}
+	void OnPlayerCaught(AActor* Victim);
+	virtual void OnPlayerCaught_Implementation(AActor* Victim) {}
 
-	/** Deteccion basica placeholder. Devuelve true si algun sentido activo percibe al jugador. */
+	/**
+	 * Devuelve true si alguno de los Senses percibe al objetivo. Delega en las
+	 * estrategias de sentido (patron Strategy): la criatura NO sabe como se detecta.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Olas|Criatura")
-	bool CanSensePlayer(AOlasPlayerCharacter* Player) const;
+	bool CanSensePlayer(AActor* Target) const;
 
 	// ----- Componentes -----
 
@@ -123,26 +127,19 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Olas|Config")
 	bool bIsHostile = true;
 
-	/** Sentidos con los que detecta al jugador (bitmask). Ver EDetectionSense. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Olas|Config", meta = (Bitmask, BitmaskEnum = "/Script/OlasBeaconPoint.EDetectionSense"))
-	uint8 DetectionSenses = 0;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Olas|Deteccion", meta = (ClampMin = "0"))
-	float SightRange = 2000.f;
-
-	/** Medio angulo del cono de vision, en grados. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Olas|Deteccion", meta = (ClampMin = "0", ClampMax = "180"))
-	float SightHalfAngleDegrees = 60.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Olas|Deteccion", meta = (ClampMin = "0"))
-	float HearingRange = 1500.f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Olas|Deteccion", meta = (ClampMin = "0"))
-	float SmellRange = 800.f;
+	/**
+	 * Sentidos con los que detecta a su objetivo (patron STRATEGY). Cada subclase
+	 * concreta compone aqui los sentidos que quiera (Vista/Oido/Olfato o nuevos),
+	 * en su constructor o inline en el editor. Anadir un sentido nuevo NO obliga a
+	 * tocar esta clase (OCP). Cada sentido trae su propia config (rango, angulo...).
+	 */
+	UPROPERTY(EditAnywhere, Instanced, BlueprintReadOnly, Category = "Olas|Deteccion")
+	TArray<TObjectPtr<UOlasSense>> Senses;
 
 	/**
-	 * Si true, la base ejecuta una deteccion simple en Tick (Idle<->Chasing) como
-	 * placeholder. Pon false en criaturas cuya IA maneje un Behavior Tree (Fase 3).
+	 * Si true, la base ejecuta una deteccion simple en Tick (Idle<->Chasing) usando
+	 * los Senses, como placeholder. Pon false en criaturas cuya IA maneje un
+	 * Behavior Tree (Fase 3).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Olas|Deteccion")
 	bool bUseBuiltInDetection = true;

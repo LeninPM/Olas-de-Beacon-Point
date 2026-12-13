@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Core/OlasTypes.h"
+#include "Interfaces/OlasInterfaces.h"
 #include "OlasPlayerCharacter.generated.h"
 
 class UCameraComponent;
@@ -29,7 +30,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPlayerDied, EDeathCause, Cause);
  *    apenas compila, sin crear assets. (Migrar a Enhanced Input en fase de pulido.)
  */
 UCLASS()
-class OLASBEACONPOINT_API AOlasPlayerCharacter : public ACharacter
+class OLASBEACONPOINT_API AOlasPlayerCharacter : public ACharacter, public IOlasPerceivable, public IOlasMortal
 {
 	GENERATED_BODY()
 
@@ -40,17 +41,25 @@ public:
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
 	// ---------------------------------------------------------------- Vida ----
+	// KillInstantly e IsAlive implementan la interfaz IOlasMortal (DIP).
 
 	/** Mata al jugador al instante. Idempotente: llamarlo dos veces no hace nada. */
 	UFUNCTION(BlueprintCallable, Category = "Olas|Vida")
-	void KillInstantly(EDeathCause Cause);
+	virtual void KillInstantly(EDeathCause Cause) override;
 
 	/** Revive al jugador (lo llama el CheckpointManager tras teletransportarlo). */
 	UFUNCTION(BlueprintCallable, Category = "Olas|Vida")
 	void Revive();
 
 	UFUNCTION(BlueprintPure, Category = "Olas|Vida")
-	bool IsAlive() const { return bIsAlive; }
+	virtual bool IsAlive() const override { return bIsAlive; }
+
+	// -------------------------------------------------- IOlasPerceivable ------
+	// Lo que los Senses de las criaturas consultan (DIP: dependen de la interfaz).
+	virtual FVector GetPerceptionLocation() const override { return GetActorLocation(); }
+	virtual bool IsHiddenFromSight() const override { return bIsHidden; }
+	virtual bool IsEmittingNoise() const override { return IsMakingNoise(); }
+	virtual bool IsPerceivable() const override { return bIsAlive; }
 
 	UPROPERTY(BlueprintAssignable, Category = "Olas|Vida")
 	FOnPlayerDied OnPlayerDied;

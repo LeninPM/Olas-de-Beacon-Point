@@ -18,23 +18,31 @@ Foundation jugable y limpia sobre la que se construyen las olas:
 | Jugador FPS (mov., sprint, crouch, esconderse, contener respiración, muerte instantánea, fall damage) | `AOlasPlayerCharacter` | ✔ |
 | Stamina (drena al correr, se agota, se regenera) | `UStaminaComponent` | ✔ |
 | Sanidad mental (baja con amenazas, alimenta post-proceso/audio) | `USanityComponent` | ✔ |
-| Base de criaturas (detección vista/oído/olfato, threat level, FSM, contacto letal) | `AOlasCreature` (abstract) | ✔ |
+| Base de criaturas (sentidos intercambiables, threat level, FSM, contacto letal) | `AOlasCreature` (abstract) | ✔ |
+| Sentidos como estrategias (Vista/Oído/Olfato) | `UOlasSense` + subclases | ✔ |
+| Interfaces de dominio (percibible / mortal) | `IOlasPerceivable`, `IOlasMortal` | ✔ |
 | Ejemplo de criatura heredada (Wave 0, benevolente) | `ACreature_LongHorse` | ✔ |
+| Criatura de prueba (hostil, visible, se spawnea sola) | `ACreature_TestDummy` | ✔ |
 | Progresión de olas data-driven | `AOlasWaveManager` + `UOlasWaveDataAsset` | ✔ |
 | Checkpoints + respawn + hook de "audio fantasma" | `AOlasCheckpointManager` + `AOlasCheckpoint` | ✔ |
-| Orquestador (cablea todo) | `AOlasGameMode` | ✔ |
+| Escenario autoconstruido por código (suelo/cajas/luces) | `AOlasGreyboxArena` | ✔ |
+| Composition root (construye y cablea TODO en código) | `AOlasGameMode` | ✔ |
 
-Arquitectura: **C++ para la lógica core**, **Blueprint para el contenido/FX** (los BP heredan de estas clases). Cada criatura hereda de `AOlasCreature` → modular. Detección basada en `AIPerception` (el jugador es *stimuli source*).
+Arquitectura: **C++ para la lógica core**, **Blueprint para el contenido/FX** (los BP heredan de estas clases). Aplica **SOLID** y patrones (Strategy, Observer, Template Method, State, Composition Root). Ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+
+> **Novedad:** el juego se construye **a puro código**. No hace falta crear mapa, colocar actores ni assets: al dar **Play en un nivel vacío**, el `AOlasGameMode` genera suelo, luces, PlayerStart, managers, las olas y una criatura de prueba.
 
 ```
 Source/OlasBeaconPoint/
 ├── Public/  Private/
-│   ├── Core/        OlasTypes.h · OlasGameMode
+│   ├── Core/        OlasTypes.h · OlasGameMode (composition root)
+│   ├── Interfaces/  OlasInterfaces (IOlasPerceivable · IOlasMortal)
 │   ├── Player/      OlasPlayerCharacter
 │   ├── Components/  StaminaComponent · SanityComponent
-│   ├── Creatures/   OlasCreature (base) · Creature_LongHorse (ejemplo)
+│   ├── Creatures/   OlasCreature (base) · Creature_LongHorse · Creature_TestDummy
+│   │   └── Senses/  OlasSense (base) · Sight/Hearing/Smell
 │   ├── Wave/        WaveManager · WaveDataAsset
-│   └── World/       OlasCheckpoint · CheckpointManager
+│   └── World/       OlasCheckpoint · CheckpointManager · OlasGreyboxArena
 ```
 
 ---
@@ -46,9 +54,10 @@ Source/OlasBeaconPoint/
 2. Clic derecho en `OlasBeaconPoint.uproject` → **Generate Visual Studio project files**.
 3. Abre `OlasBeaconPoint.sln` → **Build** (Development Editor, Win64). O abre el `.uproject` directamente y acepta compilar.
 
-### Paso 2 — GameMode y mapa
+### Paso 2 — GameMode y mapa (¡nivel vacío basta!)
 - El GameMode global ya está fijado por `Config/DefaultEngine.ini` → `AOlasGameMode`.
-- Crea un nivel de prueba (`Content/Maps/L_BeaconPoint_Greybox`) con un `PlayerStart` y algo de suelo/cajas.
+- **No necesitas crear un mapa ni colocar nada.** Abre un nivel vacío (o `File → New Level → Empty Level`) y dale **Play**: el GameMode autoconstruye suelo, cajas, luces, `PlayerStart`, managers, las olas y una criatura de prueba hostil.
+- Si prefieres apagar ese autoarmado (para usar tu propio mapa), en un BP hijo de `AOlasGameMode` desmarca `bBuildGreybox` / `bSpawnTestContent`.
 
 ### Paso 3 — Input (¡ya funciona, sin crear assets!)
 Para esta prueba el input es **legacy** (teclado/ratón mapeado en `Config/DefaultInput.ini`), así que **no tienes que crear nada**. Controles:
@@ -65,16 +74,11 @@ Para esta prueba el input es **legacy** (teclado/ratón mapeado en `Config/Defau
 
 > Verás en pantalla un **readout de debug** (stamina, sanidad, sprint, ruido, estado) — es la propiedad `bShowDebugReadout` del jugador; desmárcala para ocultarlo. Enhanced Input (con assets) queda para la fase de pulido.
 
-### Paso 4 — Olas y criaturas (opcional para el primer vistazo)
-1. Crea `DA_Waves` (Data Asset de tipo `OlasWaveDataAsset`) y define 5 entradas (WaveId 0..4).
-2. Crea `BP_LongHorse` (hereda de `ACreature_LongHorse`), colócalo en el nivel.
-3. Coloca un `AOlasWaveManager` en el nivel y asígnale `DA_Waves` (o deja que el GameMode lo spawnee).
-4. Coloca `AOlasCheckpointManager` + varios `AOlasCheckpoint` (uno por ola).
-
-> Para SOLO ver el movimiento y los sistemas, te basta con el Paso 2. Las criaturas/olas son el siguiente paso.
+### Paso 4 — Olas y criaturas (ya se arman solas)
+No tienes que crear `DA_Waves`, ni colocar el WaveManager, ni los checkpoints: el composition root (`AOlasGameMode`) ya lo hace por código en `InitGame` (ver [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)). Cuando quieras contenido canónico, creas BPs hijos de las clases C++ y los colocas en tu propio mapa (apagando el autoarmado).
 
 ### Paso 5 — Probar
-Play In Editor. Deberías: caminar/correr (la stamina baja en el readout), agacharte, contener la respiración, saltar; y si colocas una criatura hostil activada, morir al tocarla → respawn en el checkpoint.
+Play In Editor (nivel vacío). Deberías: caminar/correr (la stamina baja en el readout), agacharte, contener la respiración, saltar; acercarte al **cubo hostil** (criatura de prueba) y **morir al tocarlo** → respawn en el checkpoint. También hay una repisa alta para probar la **muerte por caída**.
 
 ---
 

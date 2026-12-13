@@ -1,7 +1,8 @@
 // Copyright Lenin 2026. Proyecto personal — Olas de Beacon Point.
 
 #include "Creatures/OlasCreature.h"
-#include "Player/OlasPlayerCharacter.h"
+#include "Creatures/Senses/OlasSense.h"
+#include "Interfaces/OlasInterfaces.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -86,64 +87,25 @@ void AOlasCreature::SetCreatureState(ECreatureState NewState)
 
 // ------------------------------------------------------------- Deteccion -----
 
-bool AOlasCreature::CanSensePlayer(AOlasPlayerCharacter* Player) const
+bool AOlasCreature::CanSensePlayer(AActor* Target) const
 {
-	if (!Player || !Player->IsAlive())
+	// Delegamos en las estrategias de sentido (Strategy). Basta con que UNO detecte.
+	for (const UOlasSense* Sense : Senses)
 	{
-		return false;
-	}
-	if (Player->IsHidden())
-	{
-		// Escondido = invisible para la vista; aun puede delatarse por ruido/olor abajo.
-	}
-
-	const FVector ToPlayer = Player->GetActorLocation() - GetActorLocation();
-	const float Distance = ToPlayer.Size();
-	const EDetectionSense Senses = static_cast<EDetectionSense>(DetectionSenses);
-
-	// --- Vista ---
-	if (EnumHasAnyFlags(Senses, EDetectionSense::Sight) && !Player->IsHidden() && Distance <= SightRange)
-	{
-		const FVector Forward = GetActorForwardVector();
-		const FVector DirToPlayer = ToPlayer.GetSafeNormal();
-		const float CosHalfAngle = FMath::Cos(FMath::DegreesToRadians(SightHalfAngleDegrees));
-		if (FVector::DotProduct(Forward, DirToPlayer) >= CosHalfAngle)
+		if (Sense && Sense->CanDetect(this, Target))
 		{
-			// Linea de vision (que no haya geometria en medio).
-			FHitResult Hit;
-			FCollisionQueryParams Params;
-			Params.AddIgnoredActor(this);
-			Params.AddIgnoredActor(Player);
-			const bool bBlocked = GetWorld()->LineTraceSingleByChannel(
-				Hit, GetActorLocation(), Player->GetActorLocation(), ECC_Visibility, Params);
-			if (!bBlocked)
-			{
-				return true;
-			}
+			return true;
 		}
 	}
-
-	// --- Oido ---: solo si el jugador esta generando ruido.
-	if (EnumHasAnyFlags(Senses, EDetectionSense::Hearing) && Player->IsMakingNoise() && Distance <= HearingRange)
-	{
-		return true;
-	}
-
-	// --- Olfato ---: rango corto, atraviesa paredes, ignora sigilo (The Fugitive).
-	if (EnumHasAnyFlags(Senses, EDetectionSense::Smell) && Distance <= SmellRange)
-	{
-		return true;
-	}
-
 	return false;
 }
 
 void AOlasCreature::TickBuiltInDetection()
 {
-	AOlasPlayerCharacter* Player =
-		Cast<AOlasPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	// Trabajamos con AActor* (no la clase concreta del jugador): DIP.
+	AActor* Target = UGameplayStatics::GetPlayerPawn(this, 0);
 
-	const bool bSenses = CanSensePlayer(Player);
+	const bool bSenses = CanSensePlayer(Target);
 
 	// FSM placeholder minimo: detecta -> Chasing, no detecta -> Idle.
 	// La logica real (persecucion, busqueda, pathfinding) llega con Behavior Trees.
@@ -165,13 +127,16 @@ void AOlasCreature::HandleContactBeginOverlap(
 {
 	if (!bActivated || !bIsHostile)
 	{
-		return; // Wave 0 / no activada: el contacto no hace nada.
+		return; // no activada / no hostil: el contacto no hace nada.
 	}
 
-	AOlasPlayerCharacter* Player = Cast<AOlasPlayerCharacter>(OtherActor);
-	if (Player && Player->IsAlive())
+	// Dependemos de la interfaz IOlasMortal, no de la clase del jugador (DIP).
+	if (IOlasMortal* Mortal = Cast<IOlasMortal>(OtherActor))
 	{
-		Player->KillInstantly(EDeathCause::CreatureContact);
-		OnPlayerCaught(Player);
+		if (Mortal->IsAlive())
+		{
+			Mortal->KillInstantly(EDeathCause::CreatureContact);
+			OnPlayerCaught(OtherActor);
+		}
 	}
 }
