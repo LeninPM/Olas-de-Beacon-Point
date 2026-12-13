@@ -196,6 +196,15 @@ public class Creature {
         return state;
     }
 
+    /**
+     * True si en ESTE instante su contacto es letal. Por defecto, cuando persigue
+     * de verdad (CHASING). Las criaturas con ataque telegrafiado (Bridge Worm) lo
+     * redefinen para matar solo tras su aviso.
+     */
+    public boolean isAttacking() {
+        return state == CreatureState.CHASING;
+    }
+
     // ----- Config / posicion -----
 
     public String getId() {

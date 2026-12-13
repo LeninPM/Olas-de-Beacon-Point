@@ -25,11 +25,14 @@ import com.olas.core.CreatureState;
 import com.olas.core.DeathCause;
 import com.olas.core.GameDirector;
 import com.olas.creatures.Creature;
+import com.olas.creatures.Creature_BigCharlie;
+import com.olas.creatures.Creature_BridgeWorm;
 import com.olas.creatures.Creature_Fugitive;
 import com.olas.creatures.Creature_GodOfBirds;
+import com.olas.creatures.Creature_LongHorse;
+import com.olas.creatures.Creature_SirenHead;
 import com.olas.creatures.Creature_StickerFace;
 import com.olas.creatures.Creature_Watcher;
-import com.olas.creatures.TestDummy;
 import com.olas.creatures.senses.LineOfSightChecker;
 import com.olas.player.Player;
 import com.olas.wave.WaveDefinition;
@@ -153,12 +156,21 @@ public final class Main extends SimpleApplication {
             }
         });
 
-        // --- Ola 0: criatura de prueba (hostil, breve intro; auto-avanza) ---
-        TestDummy dummy = new TestDummy("test_dummy");
-        dummy.setPosition(new Vector3f(0f, 1f, -3f));
-        dummy.faceToward(startPos);
-        attachCreatureVisual(dummy, ColorRGBA.Red, new Vector3f(0.6f, 1f, 0.6f));
-        creatures.add(dummy);
+        // --- Ola 0: criaturas BENEVOLAS (presagio, NO matan) ---
+        ColorRGBA longHorseColor = new ColorRGBA(0.75f, 0.72f, 0.65f, 1f); // hueso palido
+        ColorRGBA charlieColor = new ColorRGBA(0.45f, 0.40f, 0.35f, 1f);   // marron apagado
+
+        Creature_LongHorse longHorse = new Creature_LongHorse("long_horse");
+        longHorse.setPosition(new Vector3f(0f, 3.5f, -18f));
+        longHorse.faceToward(startPos);
+        attachCreatureVisual(longHorse, longHorseColor, new Vector3f(0.3f, 3.5f, 0.3f)); // altisimo y delgado
+        creatures.add(longHorse);
+
+        Creature_BigCharlie bigCharlie = new Creature_BigCharlie("big_charlie");
+        bigCharlie.setPosition(new Vector3f(-16f, 1.2f, -10f));
+        bigCharlie.faceToward(startPos);
+        attachCreatureVisual(bigCharlie, charlieColor, new Vector3f(1.6f, 1.2f, 1.6f)); // grande y bajo
+        creatures.add(bigCharlie);
 
         // --- Ola 1: "The Scouts" (varias criaturas) ---
         ColorRGBA stickerColor = ColorRGBA.Orange;
@@ -193,6 +205,21 @@ public final class Main extends SimpleApplication {
         attachCreatureVisual(fugitive, fugitiveColor, new Vector3f(0.5f, 1.1f, 0.5f));
         creatures.add(fugitive);
 
+        // --- Ola 3: "El Desgarre" (emboscada + sonido) ---
+        ColorRGBA wormColor = new ColorRGBA(0.55f, 0.55f, 0.20f, 1f);  // gris-amarillo enfermo
+        ColorRGBA sirenColor = new ColorRGBA(0.30f, 0.30f, 0.33f, 1f); // metal oxidado
+
+        Creature_BridgeWorm worm = new Creature_BridgeWorm("bridge_worm");
+        worm.setPosition(new Vector3f(17f, 1f, 0f)); // embosca en la losa B (el cruce)
+        attachCreatureVisual(worm, wormColor, new Vector3f(3f, 1f, 3f)); // masa ancha
+        creatures.add(worm);
+
+        Creature_SirenHead siren = new Creature_SirenHead("siren_head");
+        siren.setPosition(new Vector3f(-18f, 2.5f, -18f));
+        siren.faceToward(startPos);
+        attachCreatureVisual(siren, sirenColor, new Vector3f(0.4f, 2.5f, 0.4f)); // torre delgada
+        creatures.add(siren);
+
         // Inyecta la linea de vision del mundo en los sentidos de todas las criaturas.
         for (Creature c : creatures) {
             c.injectLineOfSight(losChecker);
@@ -201,11 +228,14 @@ public final class Main extends SimpleApplication {
         // --- Olas por codigo (data-driven en memoria) ---
         waveManager = new WaveManager();
         List<WaveDefinition> waves = new ArrayList<>();
-        waves.add(new WaveDefinition(0, "Ola 0 - Vigias", "Algo te observa... (la ola avanza sola en 10 s)", 10f));
+        waves.add(new WaveDefinition(0, "Ola 0 - Los que observan",
+                "Long Horse y Big Charlie NO atacan: te observan. Algo peor viene. (avanza sola en 12 s)", 12f));
         waves.add(new WaveDefinition(1, "Ola 1 - Exploradores",
                 "Sticker Face (naranja, lento) y The Watcher (morado, te caza si te ve). Sobrevive 45 s.", 45f));
         waves.add(new WaveDefinition(2, "Ola 2 - El Colapso",
                 "God of Birds (negro, aereo: metete BAJO TECHO) y The Fugitive (rojo: te huele, pon distancia). Sobrevive 50 s.", 50f));
+        waves.add(new WaveDefinition(3, "Ola 3 - El Desgarre",
+                "Bridge Worm (amarillo: NO te acerques a su zona) y Siren Head (metal: te OYE, no corras). Sobrevive 55 s.", 55f));
         waveManager.setWaves(waves);
         for (Creature c : creatures) {
             waveManager.registerCreature(c);
@@ -447,10 +477,10 @@ public final class Main extends SimpleApplication {
             if (st == CreatureState.CHASING) {
                 threatened = true;
             }
-            // Solo mata al tocar si te esta persiguiendo de verdad (CHASING). Si te
-            // perdio (SEARCHING/RETURNING) no mata: asi el refugio frente a los aereos
-            // realmente te protege aunque la criatura pase cerca.
-            if (st == CreatureState.CHASING && c.isHostile() && player.isAlive()
+            // Solo mata al tocar si esta ATACANDO (CHASING normal, o el aplastamiento
+            // del Bridge Worm tras su aviso). Si te perdio no mata: asi el refugio y
+            // escapar de la zona del Worm realmente te protegen.
+            if (c.isAttacking() && c.isHostile() && player.isAlive()
                     && c.isContacting(player.getPerceptionLocation())) {
                 player.killInstantly(DeathCause.CREATURE_CONTACT);
             }
@@ -478,7 +508,7 @@ public final class Main extends SimpleApplication {
         int persiguiendo = 0;
         int buscando = 0;
         for (Creature c : creatures) {
-            if (c.isActive()) {
+            if (c.isActive() && c.isHostile()) { // las benevolas no cuentan como enemigos
                 activos++;
                 if (c.getState() == CreatureState.CHASING) {
                     persiguiendo++;
