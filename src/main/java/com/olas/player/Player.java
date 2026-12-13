@@ -1,5 +1,6 @@
 package com.olas.player;
 
+import com.jme3.bullet.control.BetterCharacterControl;
 import com.jme3.math.Vector3f;
 import com.jme3.renderer.Camera;
 import com.olas.core.DeathCause;
@@ -20,7 +21,8 @@ import java.util.function.Consumer;
  */
 public final class Player implements Perceivable, Mortal {
 
-    private final Camera cam; // la vista en primera persona
+    private final Camera cam;                 // la vista en primera persona
+    private final BetterCharacterControl body; // cuerpo fisico (gravedad + colision)
     private final StaminaComponent stamina = new StaminaComponent();
     private final SanityComponent sanity = new SanityComponent();
 
@@ -31,8 +33,9 @@ public final class Player implements Perceivable, Mortal {
 
     private final List<Consumer<DeathCause>> diedListeners = new ArrayList<>();
 
-    public Player(Camera cam) {
+    public Player(Camera cam, BetterCharacterControl body) {
         this.cam = cam;
+        this.body = body;
     }
 
     public void update(float tpf) {
@@ -123,9 +126,10 @@ public final class Player implements Perceivable, Mortal {
         diedListeners.add(listener);
     }
 
-    /** Teletransporta la vista al checkpoint y revive. */
+    /** Teletransporta el cuerpo fisico al checkpoint y revive (la camara lo sigue). */
     public void respawnAt(Vector3f location) {
-        cam.setLocation(location.clone());
+        body.warp(location.clone());
+        body.setWalkDirection(Vector3f.ZERO);
         alive = true;
         stamina.resetToFull();
         sanity.resetToFull();

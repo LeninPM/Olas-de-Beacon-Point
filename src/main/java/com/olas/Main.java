@@ -1,6 +1,9 @@
 package com.olas;
 
 import com.jme3.app.SimpleApplication;
+import com.jme3.bullet.BulletAppState;
+import com.jme3.bullet.control.BetterCharacterControl;
+import com.jme3.bullet.control.RigidBodyControl;
 import com.jme3.font.BitmapFont;
 import com.jme3.font.BitmapText;
 import com.jme3.input.KeyInput;
@@ -12,6 +15,7 @@ import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
 import com.jme3.math.Vector3f;
 import com.jme3.scene.Geometry;
+import com.jme3.scene.Node;
 import com.jme3.scene.shape.Box;
 import com.jme3.system.AppSettings;
 
@@ -29,13 +33,20 @@ import java.util.List;
 
 /**
  * COMPOSITION ROOT (como el GameMode en la version UE5): un unico sitio construye
- * y CABLEA todo el juego. Arranca en una escena vacia por codigo: suelo, luces,
- * jugador, criatura de prueba, olas y checkpoint. Sin assets ni editor.
+ * y CABLEA todo el juego. Arranca en una escena vacia por codigo: suelo + cajas
+ * SOLIDOS (fisica jBullet), jugador con gravedad/colision, criatura de prueba,
+ * olas y checkpoint. Sin assets ni editor.
  */
 public final class Main extends SimpleApplication {
 
-    private static final float WALK_SPEED = 12f;
-    private static final float SPRINT_SPEED = 22f;
+    private static final float WALK_SPEED = 6f;    // m/s caminando
+    private static final float SPRINT_SPEED = 11f;  // m/s corriendo
+    private static final float EYE_HEIGHT = 1.6f;   // altura de la camara sobre los pies
+    private static final float DUCK_EYE = 0.9f;     // altura agachado
+
+    private BulletAppState bulletAppState;
+    private Node playerNode;
+    private BetterCharacterControl playerBody;
 
     private Player player;
     private WaveManager waveManager;
@@ -46,8 +57,11 @@ public final class Main extends SimpleApplication {
     private String banner = "";
     private float bannerTimer = 0f;
 
-    private boolean sprintHeld = false;
-    private final Vector3f lastCamPos = new Vector3f();
+    // Estado de input
+    private boolean moveForward, moveBackward, moveLeft, moveRight;
+    private boolean sprintHeld;
+
+    private final Vector3f startPos = new Vector3f(0f, 0f, 12f); // pies en el suelo
 
     public static void main(String[] args) {
         Main app = new Main();
@@ -61,15 +75,25 @@ public final class Main extends SimpleApplication {
 
     @Override
     public void simpleInitApp() {
+        // --- Fisica ---
+        bulletAppState = new BulletAppState();
+        stateManager.attach(bulletAppState);
+        // bulletAppState.setDebugEnabled(true); // descomenta para ver las formas de colision
+
         buildEnvironment();
 
-        Vector3f startPos = new Vector3f(0f, 1.8f, 12f);
-        cam.setLocation(startPos);
-        cam.lookAt(new Vector3f(0f, 1.5f, 0f), Vector3f.UNIT_Y);
-        lastCamPos.set(startPos);
+        // --- Jugador: capsula fisica con gravedad ---
+        playerNode = new Node("Player");
+        playerBody = new BetterCharacterControl(0.4f, 1.8f, 80f);
+        playerBody.setGravity(new Vector3f(0f, -30f, 0f));
+        playerNode.addControl(playerBody);
+        rootNode.attachChild(playerNode);
+        bulletAppState.getPhysicsSpace().add(playerBody);
+        playerBody.warp(startPos);
 
-        // --- Jugador ---
-        player = new Player(cam);
+        player = new Player(cam, playerBody);
+        cam.setLocation(startPos.add(0f, EYE_HEIGHT, 0f));
+        cam.lookAt(new Vector3f(0f, 1.2f, 0f), Vector3f.UNIT_Y);
 
         // --- Respawn + Observer (muerte -> checkpoint) ---
         checkpointManager = new CheckpointManager(startPos);
@@ -100,7 +124,8 @@ public final class Main extends SimpleApplication {
         setupInput();
         setupHud();
 
-        flyCam.setMoveSpeed(WALK_SPEED);
+        // flyCam SOLO para mirar con el raton; el movimiento lo maneja la fisica.
+        flyCam.setMoveSpeed(0f);
         flyCam.setDragToRotate(false);
     }
 
@@ -109,15 +134,16 @@ public final class Main extends SimpleApplication {
     private void buildEnvironment() {
         viewPort.setBackgroundColor(new ColorRGBA(0.02f, 0.02f, 0.04f, 1f)); // noche
 
-        // Suelo (cubo aplanado)
+        // Suelo solido
         Geometry floor = new Geometry("Floor", new Box(50f, 0.1f, 50f));
         floor.setMaterial(litMaterial(new ColorRGBA(0.15f, 0.15f, 0.17f, 1f)));
         floor.setLocalTranslation(0f, -0.1f, 0f);
         rootNode.attachChild(floor);
+        addStaticPhysics(floor);
 
-        // Cajas de referencia
+        // Cajas de referencia (solidas: chocas con ellas)
         addBox(new Vector3f(6f, 1f, -2f), new Vector3f(1f, 1f, 1f), ColorRGBA.DarkGray);
-        addBox(new Vector3f(-7f, 2f, 3f), new Vector3f(1f, 2f, 1f), ColorRGBA.DarkGray);
+        addBox(new Vector3f(-7f, 1.5f, 3f), new Vector3f(1f, 1.5f, 1f), ColorRGBA.DarkGray);
 
         // Luces
         DirectionalLight sun = new DirectionalLight();
@@ -140,11 +166,19 @@ public final class Main extends SimpleApplication {
         return mat;
     }
 
+    /** Anade un cuerpo rigido estatico (masa 0) para que colisione. */
+    private void addStaticPhysics(Geometry g) {
+        RigidBodyControl body = new RigidBodyControl(0f);
+        g.addControl(body);
+        bulletAppState.getPhysicsSpace().add(body);
+    }
+
     private void addBox(Vector3f pos, Vector3f halfExtents, ColorRGBA color) {
         Geometry g = new Geometry("Box", new Box(halfExtents.x, halfExtents.y, halfExtents.z));
         g.setMaterial(litMaterial(color));
         g.setLocalTranslation(pos);
         rootNode.attachChild(g);
+        addStaticPhysics(g);
     }
 
     private void attachCreatureVisual(Creature c, ColorRGBA color) {
@@ -158,6 +192,11 @@ public final class Main extends SimpleApplication {
     // ----------------------------------------------------------------- Input ----
 
     private void setupInput() {
+        inputManager.addMapping("Forward", new KeyTrigger(KeyInput.KEY_W));
+        inputManager.addMapping("Back", new KeyTrigger(KeyInput.KEY_S));
+        inputManager.addMapping("Left", new KeyTrigger(KeyInput.KEY_A));
+        inputManager.addMapping("Right", new KeyTrigger(KeyInput.KEY_D));
+        inputManager.addMapping("Jump", new KeyTrigger(KeyInput.KEY_SPACE));
         inputManager.addMapping("Sprint", new KeyTrigger(KeyInput.KEY_LSHIFT));
         inputManager.addMapping("HoldBreath", new KeyTrigger(KeyInput.KEY_C));
         inputManager.addMapping("Crouch", new KeyTrigger(KeyInput.KEY_LCONTROL));
@@ -165,9 +204,21 @@ public final class Main extends SimpleApplication {
 
         ActionListener listener = (name, pressed, tpf) -> {
             switch (name) {
+                case "Forward" -> moveForward = pressed;
+                case "Back" -> moveBackward = pressed;
+                case "Left" -> moveLeft = pressed;
+                case "Right" -> moveRight = pressed;
                 case "Sprint" -> sprintHeld = pressed;
+                case "Jump" -> {
+                    if (pressed && player.isAlive()) {
+                        playerBody.jump();
+                    }
+                }
                 case "HoldBreath" -> player.setHoldingBreath(pressed);
-                case "Crouch" -> player.setHidden(pressed);
+                case "Crouch" -> {
+                    player.setHidden(pressed);
+                    playerBody.setDucked(pressed); // se agacha fisicamente
+                }
                 case "Interact" -> {
                     if (pressed) {
                         showBanner("Interactuar (stub)");
@@ -176,7 +227,9 @@ public final class Main extends SimpleApplication {
                 default -> { }
             }
         };
-        inputManager.addListener(listener, "Sprint", "HoldBreath", "Crouch", "Interact");
+        inputManager.addListener(listener,
+                "Forward", "Back", "Left", "Right", "Jump",
+                "Sprint", "HoldBreath", "Crouch", "Interact");
     }
 
     private void setupHud() {
@@ -196,17 +249,37 @@ public final class Main extends SimpleApplication {
             return;
         }
 
-        // Gasta stamina solo si realmente se mueve corriendo.
-        Vector3f pos = cam.getLocation();
-        boolean moving = pos.distance(lastCamPos) > 0.0001f;
-        lastCamPos.set(pos);
+        // --- Movimiento relativo a la camara, sobre el plano XZ ---
+        Vector3f camDir = cam.getDirection().clone();
+        camDir.y = 0f;
+        camDir.normalizeLocal();
+        Vector3f camLeft = cam.getLeft().clone();
+        camLeft.y = 0f;
+        camLeft.normalizeLocal();
 
+        Vector3f walk = new Vector3f();
+        if (moveForward) walk.addLocal(camDir);
+        if (moveBackward) walk.subtractLocal(camDir);
+        if (moveLeft) walk.addLocal(camLeft);
+        if (moveRight) walk.subtractLocal(camLeft);
+
+        boolean moving = walk.lengthSquared() > 0f;
         boolean sprinting = sprintHeld && moving && player.getStamina().canSprint();
         player.setSprinting(sprinting);
-        flyCam.setMoveSpeed(sprinting ? SPRINT_SPEED : WALK_SPEED);
+
+        if (moving) {
+            walk.normalizeLocal().multLocal(sprinting ? SPRINT_SPEED : WALK_SPEED);
+        }
+        playerBody.setWalkDirection(walk);
+        playerBody.setViewDirection(camDir);
+
         player.update(tpf);
 
-        // Criaturas: deteccion (Strategy) + contacto letal (interfaz Mortal).
+        // La camara sigue al cuerpo (ojos a la altura adecuada).
+        float eye = player.isHidden() ? DUCK_EYE : EYE_HEIGHT;
+        cam.setLocation(playerNode.getWorldTranslation().add(0f, eye, 0f));
+
+        // --- Criaturas: deteccion (Strategy) + contacto letal (interfaz Mortal) ---
         boolean threatened = false;
         for (Creature c : creatures) {
             if (!c.isActive()) {
@@ -224,7 +297,7 @@ public final class Main extends SimpleApplication {
             }
         }
 
-        // Cordura: baja bajo amenaza, se recupera a salvo.
+        // --- Cordura: baja bajo amenaza, se recupera a salvo ---
         if (threatened) {
             player.getSanity().drain(tpf);
         } else {
@@ -248,10 +321,10 @@ public final class Main extends SimpleApplication {
                 + (player.getStamina().isExhausted() ? " (agotado)" : (player.isSprinting() ? " (corriendo)" : "")) + "\n"
                 + "Cordura: " + pct(player.getSanity().normalized())
                 + (threatened ? " (amenaza cerca)" : "") + "\n"
-                + "Sigilo: " + (player.isHidden() ? "ESCONDIDO" : "visible")
+                + "Sigilo: " + (player.isHidden() ? "AGACHADO" : "de pie")
                 + "   Respiracion: " + (player.isHoldingBreath() ? "contenida" : "normal") + "\n"
                 + "Ola actual: " + waveManager.currentWaveId() + "\n"
-                + "WASD mover - Shift correr - Ctrl esconderse - C respiracion - E interactuar\n"
+                + "WASD mover - Shift correr - Space saltar - Ctrl agacharse - C respiracion - E interactuar\n"
                 + (banner.isEmpty() ? "" : "\n>> " + banner);
         hud.setText(text);
     }
