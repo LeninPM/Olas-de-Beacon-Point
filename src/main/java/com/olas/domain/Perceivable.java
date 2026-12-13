@@ -20,4 +20,9 @@ public interface Perceivable {
 
     /** True si sigue "presente" y percibible (vivo). */
     boolean isPerceivable();
+
+    /** True si esta bajo techo / a cubierto del cielo (las criaturas aereas no lo ven). */
+    default boolean isSheltered() {
+        return false;
+    }
 }

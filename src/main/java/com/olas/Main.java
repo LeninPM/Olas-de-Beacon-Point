@@ -25,6 +25,8 @@ import com.olas.core.CreatureState;
 import com.olas.core.DeathCause;
 import com.olas.core.GameDirector;
 import com.olas.creatures.Creature;
+import com.olas.creatures.Creature_Fugitive;
+import com.olas.creatures.Creature_GodOfBirds;
 import com.olas.creatures.Creature_StickerFace;
 import com.olas.creatures.Creature_Watcher;
 import com.olas.creatures.TestDummy;
@@ -51,6 +53,10 @@ public final class Main extends SimpleApplication {
     private static final float DUCK_EYE = 0.9f;     // altura agachado
     private static final float FATAL_FALL = 6f;     // caer mas de 6 m = muerte
     private static final float VOID_Y = -10f;       // caer bajo esto (al vacio) = muerte
+
+    // Refugio (bajo techo): zona segura frente a criaturas aereas (God of Birds).
+    private static final float SHELTER_MIN_X = -14f, SHELTER_MAX_X = -6f;
+    private static final float SHELTER_MIN_Z = -2f, SHELTER_MAX_Z = 6f;
 
     private BulletAppState bulletAppState;
     private Node obstacles;            // geometria que bloquea la vista (suelo, paredes, cajas)
@@ -173,6 +179,20 @@ public final class Main extends SimpleApplication {
         attachCreatureVisual(watcher, watcherColor, new Vector3f(0.5f, 1.6f, 0.5f));
         creatures.add(watcher);
 
+        // --- Ola 2: "El Colapso" (aerea + implacable) ---
+        ColorRGBA birdColor = new ColorRGBA(0.08f, 0.08f, 0.12f, 1f); // negro-cuervo
+        ColorRGBA fugitiveColor = new ColorRGBA(0.5f, 0.0f, 0.0f, 1f); // rojo sangre oscuro
+
+        Creature_GodOfBirds birds = new Creature_GodOfBirds("god_of_birds");
+        birds.setPosition(new Vector3f(10f, 2f, -16f));
+        attachCreatureVisual(birds, birdColor, new Vector3f(1.3f, 0.5f, 1.3f)); // ancho y plano
+        creatures.add(birds);
+
+        Creature_Fugitive fugitive = new Creature_Fugitive("the_fugitive");
+        fugitive.setPosition(new Vector3f(18f, 1f, 16f));
+        attachCreatureVisual(fugitive, fugitiveColor, new Vector3f(0.5f, 1.1f, 0.5f));
+        creatures.add(fugitive);
+
         // Inyecta la linea de vision del mundo en los sentidos de todas las criaturas.
         for (Creature c : creatures) {
             c.injectLineOfSight(losChecker);
@@ -183,7 +203,9 @@ public final class Main extends SimpleApplication {
         List<WaveDefinition> waves = new ArrayList<>();
         waves.add(new WaveDefinition(0, "Ola 0 - Vigias", "Algo te observa... (la ola avanza sola en 10 s)", 10f));
         waves.add(new WaveDefinition(1, "Ola 1 - Exploradores",
-                "Sticker Face (naranja, lento) y The Watcher (morado, te caza si te ve). Huye o escondete."));
+                "Sticker Face (naranja, lento) y The Watcher (morado, te caza si te ve). Sobrevive 45 s.", 45f));
+        waves.add(new WaveDefinition(2, "Ola 2 - El Colapso",
+                "God of Birds (negro, aereo: metete BAJO TECHO) y The Fugitive (rojo: te huele, pon distancia). Sobrevive 50 s.", 50f));
         waveManager.setWaves(waves);
         for (Creature c : creatures) {
             waveManager.registerCreature(c);
@@ -221,6 +243,20 @@ public final class Main extends SimpleApplication {
         // Cajas de cobertura (zona segura, losa A): sirven para romper linea de vision.
         addBox(new Vector3f(-4f, 1f, 0f), new Vector3f(1f, 1f, 1f), ColorRGBA.DarkGray);
         addBox(new Vector3f(-10f, 1.5f, 6f), new Vector3f(1f, 1.5f, 1f), ColorRGBA.DarkGray);
+
+        // REFUGIO: un techo elevado bajo el que meterte para esconderte del cielo
+        // (God of Birds). Centrado en la zona [-14,-6] x [-2,6], a 3.6 m de altura.
+        float cx = (SHELTER_MIN_X + SHELTER_MAX_X) * 0.5f;
+        float cz = (SHELTER_MIN_Z + SHELTER_MAX_Z) * 0.5f;
+        float hx = (SHELTER_MAX_X - SHELTER_MIN_X) * 0.5f;
+        float hz = (SHELTER_MAX_Z - SHELTER_MIN_Z) * 0.5f;
+        addBox(new Vector3f(cx, 3.6f, cz), new Vector3f(hx, 0.2f, hz),
+                new ColorRGBA(0.20f, 0.14f, 0.10f, 1f)); // techo (marron)
+        // Pilares (solo visuales/colision en las esquinas del techo).
+        addBox(new Vector3f(SHELTER_MIN_X, 1.7f, SHELTER_MIN_Z), new Vector3f(0.2f, 1.7f, 0.2f), ColorRGBA.Gray);
+        addBox(new Vector3f(SHELTER_MAX_X, 1.7f, SHELTER_MIN_Z), new Vector3f(0.2f, 1.7f, 0.2f), ColorRGBA.Gray);
+        addBox(new Vector3f(SHELTER_MIN_X, 1.7f, SHELTER_MAX_Z), new Vector3f(0.2f, 1.7f, 0.2f), ColorRGBA.Gray);
+        addBox(new Vector3f(SHELTER_MAX_X, 1.7f, SHELTER_MAX_Z), new Vector3f(0.2f, 1.7f, 0.2f), ColorRGBA.Gray);
 
         // Luces
         DirectionalLight sun = new DirectionalLight();
@@ -394,6 +430,13 @@ public final class Main extends SimpleApplication {
             player.killInstantly(DeathCause.FALL); // cayo al vacio (trinchera/borde)
         }
 
+        // --- Refugio: ¿esta el jugador bajo el techo? (seguro frente a aereos) ---
+        Vector3f foot = playerNode.getWorldTranslation();
+        boolean sheltered = foot.x > SHELTER_MIN_X && foot.x < SHELTER_MAX_X
+                && foot.z > SHELTER_MIN_Z && foot.z < SHELTER_MAX_Z
+                && foot.y < 3.4f; // bajo el techo, no encima
+        player.setSheltered(sheltered);
+
         // --- Criaturas: deteccion (Strategy) + contacto letal (interfaz Mortal) ---
         boolean threatened = false;
         for (Creature c : creatures) {
@@ -404,7 +447,11 @@ public final class Main extends SimpleApplication {
             if (st == CreatureState.CHASING) {
                 threatened = true;
             }
-            if (c.isHostile() && player.isAlive() && c.isContacting(player.getPerceptionLocation())) {
+            // Solo mata al tocar si te esta persiguiendo de verdad (CHASING). Si te
+            // perdio (SEARCHING/RETURNING) no mata: asi el refugio frente a los aereos
+            // realmente te protege aunque la criatura pase cerca.
+            if (st == CreatureState.CHASING && c.isHostile() && player.isAlive()
+                    && c.isContacting(player.getPerceptionLocation())) {
                 player.killInstantly(DeathCause.CREATURE_CONTACT);
             }
         }
@@ -457,7 +504,8 @@ public final class Main extends SimpleApplication {
                 + "Cordura: " + pct(player.getSanity().normalized())
                 + (threatened ? " (amenaza cerca)" : "") + "\n"
                 + "Sigilo: " + (player.isHidden() ? "AGACHADO" : "de pie")
-                + "   Respiracion: " + (player.isHoldingBreath() ? "contenida" : "normal") + "\n"
+                + "   Respiracion: " + (player.isHoldingBreath() ? "contenida" : "normal")
+                + "   Refugio: " + (player.isSheltered() ? "SI" : "no") + "\n"
                 + "Ola actual: " + waveManager.currentWaveId()
                 + "   Enemigos: " + activos + " (persiguiendo: " + persiguiendo + ", buscando: " + buscando + ")\n"
                 + "WASD mover - Shift correr - Space saltar - Ctrl agacharse - C respiracion - E interactuar - N siguiente ola\n"

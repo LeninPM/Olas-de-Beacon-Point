@@ -30,6 +30,7 @@ public final class Player implements Perceivable, Mortal {
     private boolean sprinting = false;
     private boolean holdingBreath = false;
     private boolean hidden = false;
+    private boolean sheltered = false;
 
     private final List<Consumer<DeathCause>> diedListeners = new ArrayList<>();
 
@@ -72,6 +73,10 @@ public final class Player implements Perceivable, Mortal {
         return hidden;
     }
 
+    public void setSheltered(boolean b) {
+        this.sheltered = b;
+    }
+
     public StaminaComponent getStamina() {
         return stamina;
     }
@@ -101,6 +106,11 @@ public final class Player implements Perceivable, Mortal {
     @Override
     public boolean isPerceivable() {
         return alive;
+    }
+
+    @Override
+    public boolean isSheltered() {
+        return sheltered;
     }
 
     // ----- Mortal -----
