@@ -16,6 +16,7 @@ public final class TestDummy extends Creature {
         this.threatLevel = 2;
         this.hostile = true;    // contacto = muerte
         this.contactRadius = 2.0f;
+        this.moveSpeed = 4f;    // te persigue (mas lento que correr: puedes escapar)
 
         // Sentidos compuestos aqui (Strategy): ve y oye.
         senses.add(new SightSense(20f, 60f));

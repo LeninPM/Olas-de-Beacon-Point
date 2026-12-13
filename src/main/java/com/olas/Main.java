@@ -43,6 +43,8 @@ public final class Main extends SimpleApplication {
     private static final float SPRINT_SPEED = 11f;  // m/s corriendo
     private static final float EYE_HEIGHT = 1.6f;   // altura de la camara sobre los pies
     private static final float DUCK_EYE = 0.9f;     // altura agachado
+    private static final float FATAL_FALL = 6f;     // caer mas de 6 m = muerte
+    private static final float VOID_Y = -10f;       // caer bajo esto (al vacio) = muerte
 
     private BulletAppState bulletAppState;
     private Node playerNode;
@@ -60,6 +62,10 @@ public final class Main extends SimpleApplication {
     // Estado de input
     private boolean moveForward, moveBackward, moveLeft, moveRight;
     private boolean sprintHeld;
+
+    // Seguimiento de caida (para muerte por caida)
+    private boolean wasAirborne = false;
+    private float fallApexY = 0f;
 
     private final Vector3f startPos = new Vector3f(0f, 0f, 12f); // pies en el suelo
 
@@ -100,6 +106,9 @@ public final class Main extends SimpleApplication {
         checkpointManager.setCheckpoint(startPos);
         player.onDied(cause -> {
             checkpointManager.handlePlayerDied(player, cause);
+            // Reinicia el seguimiento de caida tras teletransportar al checkpoint.
+            wasAirborne = false;
+            fallApexY = startPos.y;
             showBanner("Has muerto (" + cause + "). Respawn en el checkpoint.");
         });
 
@@ -134,16 +143,22 @@ public final class Main extends SimpleApplication {
     private void buildEnvironment() {
         viewPort.setBackgroundColor(new ColorRGBA(0.02f, 0.02f, 0.04f, 1f)); // noche
 
-        // Suelo solido
-        Geometry floor = new Geometry("Floor", new Box(50f, 0.1f, 50f));
-        floor.setMaterial(litMaterial(new ColorRGBA(0.15f, 0.15f, 0.17f, 1f)));
-        floor.setLocalTranslation(0f, -0.1f, 0f);
-        rootNode.attachChild(floor);
-        addStaticPhysics(floor);
+        ColorRGBA floorColor = new ColorRGBA(0.15f, 0.15f, 0.17f, 1f);
+        ColorRGBA wallColor = new ColorRGBA(0.10f, 0.10f, 0.13f, 1f);
 
-        // Cajas de referencia (solidas: chocas con ellas)
-        addBox(new Vector3f(6f, 1f, -2f), new Vector3f(1f, 1f, 1f), ColorRGBA.DarkGray);
-        addBox(new Vector3f(-7f, 1.5f, 3f), new Vector3f(1f, 1.5f, 1f), ColorRGBA.DarkGray);
+        // Suelo en DOS losas con un hueco (trinchera) en x entre +5 y +9: caer ahi = muerte.
+        addBox(new Vector3f(-10f, -0.25f, 0f), new Vector3f(15f, 0.25f, 25f), floorColor); // losa A: x[-25,5]
+        addBox(new Vector3f(17f, -0.25f, 0f), new Vector3f(8f, 0.25f, 25f), floorColor);   // losa B: x[9,25]
+
+        // Paredes perimetrales (limites del mapa: no te caes por los bordes exteriores).
+        addBox(new Vector3f(-25f, 1.5f, 0f), new Vector3f(0.5f, 1.5f, 25f), wallColor); // oeste
+        addBox(new Vector3f(25f, 1.5f, 0f), new Vector3f(0.5f, 1.5f, 25f), wallColor);  // este
+        addBox(new Vector3f(0f, 1.5f, -25f), new Vector3f(25f, 1.5f, 0.5f), wallColor); // norte
+        addBox(new Vector3f(0f, 1.5f, 25f), new Vector3f(25f, 1.5f, 0.5f), wallColor);  // sur
+
+        // Cajas de cobertura (zona segura, losa A): sirven para romper linea de vision.
+        addBox(new Vector3f(-4f, 1f, 0f), new Vector3f(1f, 1f, 1f), ColorRGBA.DarkGray);
+        addBox(new Vector3f(-10f, 1.5f, 6f), new Vector3f(1f, 1.5f, 1f), ColorRGBA.DarkGray);
 
         // Luces
         DirectionalLight sun = new DirectionalLight();
@@ -279,6 +294,22 @@ public final class Main extends SimpleApplication {
         float eye = player.isHidden() ? DUCK_EYE : EYE_HEIGHT;
         cam.setLocation(playerNode.getWorldTranslation().add(0f, eye, 0f));
 
+        // --- Muerte por caida ---
+        float y = playerNode.getWorldTranslation().y;
+        if (playerBody.isOnGround()) {
+            if (wasAirborne && player.isAlive() && (fallApexY - y) > FATAL_FALL) {
+                player.killInstantly(DeathCause.FALL);
+            }
+            wasAirborne = false;
+            fallApexY = y;
+        } else {
+            wasAirborne = true;
+            fallApexY = Math.max(fallApexY, y);
+        }
+        if (player.isAlive() && y < VOID_Y) {
+            player.killInstantly(DeathCause.FALL); // cayo al vacio (trinchera/borde)
+        }
+
         // --- Criaturas: deteccion (Strategy) + contacto letal (interfaz Mortal) ---
         boolean threatened = false;
         for (Creature c : creatures) {
@@ -288,6 +319,7 @@ public final class Main extends SimpleApplication {
             c.update(tpf);
             if (c.sensesTarget(player)) {
                 c.setState(CreatureState.CHASING);
+                c.moveToward(player.getPerceptionLocation(), tpf); // te persigue
                 threatened = true;
             } else if (c.getState() == CreatureState.CHASING) {
                 c.setState(CreatureState.SEARCHING);

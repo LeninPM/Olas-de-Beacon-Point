@@ -26,6 +26,7 @@ public class Creature {
     protected int threatLevel = 0;
     protected boolean hostile = true;
     protected float contactRadius = 2.0f;
+    protected float moveSpeed = 0f; // 0 = estatica (la base no se mueve; las que cazan lo suben)
 
     protected final List<Sense> senses = new ArrayList<>();
 
@@ -80,6 +81,25 @@ public class Creature {
     /** True si el objetivo esta dentro del radio de contacto letal. */
     public boolean isContacting(Vector3f targetPosition) {
         return position.distance(targetPosition) <= contactRadius;
+    }
+
+    /**
+     * Avanza hacia un punto (persecucion simple en el plano XZ). Si moveSpeed es 0
+     * no hace nada (criatura estatica). Placeholder hasta el pathfinding de Fase 3.
+     */
+    public void moveToward(Vector3f targetPosition, float tpf) {
+        if (moveSpeed <= 0f) {
+            return;
+        }
+        Vector3f dir = targetPosition.subtract(position);
+        dir.y = 0f;
+        float dist = dir.length();
+        if (dist > 0.05f) {
+            dir.normalizeLocal();
+            forward.set(dir);
+            float step = Math.min(moveSpeed * tpf, dist);
+            setPosition(position.add(dir.multLocal(step)));
+        }
     }
 
     // ----- Hooks (Template Method) -----
