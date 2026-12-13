@@ -23,6 +23,7 @@ import com.jme3.system.AppSettings;
 
 import com.olas.core.CreatureState;
 import com.olas.core.DeathCause;
+import com.olas.core.GameDirector;
 import com.olas.creatures.Creature;
 import com.olas.creatures.Creature_StickerFace;
 import com.olas.creatures.Creature_Watcher;
@@ -60,6 +61,7 @@ public final class Main extends SimpleApplication {
     private Player player;
     private WaveManager waveManager;
     private CheckpointManager checkpointManager;
+    private GameDirector director;
     private final List<Creature> creatures = new ArrayList<>();
 
     private BitmapText hud;
@@ -129,12 +131,20 @@ public final class Main extends SimpleApplication {
         // --- Respawn + Observer (muerte -> checkpoint) ---
         checkpointManager = new CheckpointManager(startPos);
         checkpointManager.setCheckpoint(startPos);
+
+        // Director de juego: cada muerte consume voluntad; agotarla = GAME OVER.
+        director = new GameDirector(5);
+
         player.onDied(cause -> {
+            director.registerDeath();
             checkpointManager.handlePlayerDied(player, cause);
             // Reinicia el seguimiento de caida tras teletransportar al checkpoint.
             wasAirborne = false;
             fallApexY = startPos.y;
-            showBanner("Has muerto (" + cause + "). Respawn en el checkpoint.");
+            if (director.isPlaying()) {
+                int left = director.getMaxDeaths() - director.getDeaths();
+                showBanner("Has muerto (" + cause + "). Te queda voluntad para " + left + " muertes mas.");
+            }
         });
 
         // --- Ola 0: criatura de prueba (hostil, breve intro; auto-avanza) ---
@@ -179,7 +189,7 @@ public final class Main extends SimpleApplication {
             waveManager.registerCreature(c);
         }
         waveManager.onWaveStarted((id, intro) -> showBanner("Ola " + id + ": " + intro));
-        waveManager.onAllWavesCompleted(() -> showBanner("Sobreviviste todas las olas de la demo."));
+        waveManager.onAllWavesCompleted(() -> director.win()); // sobreviviste todas las olas
         waveManager.startGame();
 
         setupInput();
@@ -269,6 +279,7 @@ public final class Main extends SimpleApplication {
         inputManager.addMapping("Crouch", new KeyTrigger(KeyInput.KEY_LCONTROL));
         inputManager.addMapping("Interact", new KeyTrigger(KeyInput.KEY_E));
         inputManager.addMapping("NextWave", new KeyTrigger(KeyInput.KEY_N)); // avanzar ola (prueba)
+        inputManager.addMapping("Restart", new KeyTrigger(KeyInput.KEY_R));  // reiniciar al terminar
 
         ActionListener listener = (name, pressed, tpf) -> {
             switch (name) {
@@ -293,8 +304,13 @@ public final class Main extends SimpleApplication {
                     }
                 }
                 case "NextWave" -> {
-                    if (pressed) {
+                    if (pressed && director.isPlaying()) {
                         waveManager.completeCurrentWave();
+                    }
+                }
+                case "Restart" -> {
+                    if (pressed && !director.isPlaying()) {
+                        restartGame();
                     }
                 }
                 default -> { }
@@ -302,7 +318,7 @@ public final class Main extends SimpleApplication {
         };
         inputManager.addListener(listener,
                 "Forward", "Back", "Left", "Right", "Jump",
-                "Sprint", "HoldBreath", "Crouch", "Interact", "NextWave");
+                "Sprint", "HoldBreath", "Crouch", "Interact", "NextWave", "Restart");
     }
 
     private void setupHud() {
@@ -319,6 +335,14 @@ public final class Main extends SimpleApplication {
     @Override
     public void simpleUpdate(float tpf) {
         if (player == null) {
+            return;
+        }
+
+        // Fin de partida (ganaste/perdiste): congela el juego y espera R para reiniciar.
+        if (!director.isPlaying()) {
+            playerBody.setWalkDirection(Vector3f.ZERO);
+            player.setSprinting(false);
+            updateHud(false);
             return;
         }
 
@@ -417,8 +441,17 @@ public final class Main extends SimpleApplication {
             }
         }
 
-        String text = "OLAS DE BEACON POINT - Fase 1 (Java/jME)\n"
-                + "Vida: " + (player.isAlive() ? "VIVO" : "MUERTO") + "\n"
+        String estado;
+        switch (director.getState()) {
+            case WON -> estado = ">>> HAS SOBREVIVIDO A BEACON POINT <<<\nPulsa R para volver a jugar.\n\n";
+            case LOST -> estado = ">>> GAME OVER: te quebraste <<<\nPulsa R para volver a jugar.\n\n";
+            default -> estado = "";
+        }
+
+        String text = estado
+                + "OLAS DE BEACON POINT - Fase 1 (Java/jME)\n"
+                + "Vida: " + (player.isAlive() ? "VIVO" : "MUERTO")
+                + "   Voluntad: " + (director.getMaxDeaths() - director.getDeaths()) + "/" + director.getMaxDeaths() + "\n"
                 + "Stamina: " + pct(player.getStamina().normalized())
                 + (player.getStamina().isExhausted() ? " (agotado)" : (player.isSprinting() ? " (corriendo)" : "")) + "\n"
                 + "Cordura: " + pct(player.getSanity().normalized())
@@ -439,5 +472,22 @@ public final class Main extends SimpleApplication {
     private void showBanner(String message) {
         banner = message;
         bannerTimer = 3f;
+    }
+
+    /** Vuelve a empezar desde la Ola 0 tras ganar o perder. */
+    private void restartGame() {
+        director.reset();
+        player.respawnAt(startPos);
+        player.setSprinting(false);
+        player.setHoldingBreath(false);
+        player.setHidden(false);
+        playerBody.setDucked(false);
+        wasAirborne = false;
+        fallApexY = startPos.y;
+        for (Creature c : creatures) {
+            c.resetToHome();
+        }
+        waveManager.restart();
+        showBanner("Reiniciado. Sobrevive.");
     }
 }

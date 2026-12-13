@@ -72,6 +72,22 @@ public class Creature {
         return active;
     }
 
+    /** Devuelve la criatura a su posicion/estado inicial (para reiniciar la partida). */
+    public void resetToHome() {
+        if (homeSet) {
+            position.set(homePosition);
+            if (spatial != null) {
+                spatial.setLocalTranslation(position);
+            }
+        }
+        forward.set(0f, 0f, 1f);
+        hasLastKnown = false;
+        searchTimer = 0f;
+        active = false;
+        setState(CreatureState.DORMANT);
+        updateVisibility();
+    }
+
     /** Llamado cada frame por el bucle del juego mientras esta activa. */
     public void update(float tpf) {
         // La base no se mueve; las subclases/IA (Fase 3) sobrescriben.

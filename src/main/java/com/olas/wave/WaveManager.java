@@ -45,6 +45,18 @@ public final class WaveManager {
         }
     }
 
+    /** Reinicia la progresion a la primera ola (para volver a jugar tras ganar/perder). */
+    public void restart() {
+        currentIndex = -1;
+        elapsed = 0f;
+        finished = false;
+        startGame();
+    }
+
+    public boolean isFinished() {
+        return finished;
+    }
+
     /** Avanza el temporizador de auto-avance. Llamar cada frame desde el bucle. */
     public void update(float tpf) {
         if (currentIndex < 0 || finished) {
