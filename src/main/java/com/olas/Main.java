@@ -30,6 +30,7 @@ import com.jme3.system.AppSettings;
 import com.olas.core.CreatureState;
 import com.olas.core.DeathCause;
 import com.olas.core.GameDirector;
+import com.olas.audio.SoundSystem;
 import com.olas.creatures.Creature;
 import com.olas.creatures.CreatureVisuals;
 import com.olas.creatures.Creature_BigCharlie;
@@ -90,6 +91,8 @@ public final class Main extends SimpleApplication {
     private CheckpointManager checkpointManager;
     private GameDirector director;
     private RadioSystem radio;
+    private SoundSystem sound;          // audio (ambiente, latido, stingers)
+    private boolean wasThreatened = false; // para disparar el stinger al ser detectado
     private CreatureVisuals visuals;   // builder de siluetas (greybox)
     private final List<Creature> creatures = new ArrayList<>();
 
@@ -172,6 +175,11 @@ public final class Main extends SimpleApplication {
         radio = new RadioSystem(); // voz de Alan Graves
 
         player.onDied(cause -> {
+            if (sound != null) {
+                sound.playDeath();
+                sound.setThreatened(false); // corta el latido al morir
+            }
+            wasThreatened = false; // re-arma el stinger: si te reencuentran, vuelve a sonar
             director.registerDeath();
             checkpointManager.handlePlayerDied(player, cause);
             // Reinicia el seguimiento de caida tras teletransportar al checkpoint.
@@ -312,6 +320,7 @@ public final class Main extends SimpleApplication {
 
         buildDocuments();
         setupAtmosphere();
+        setupAudio();
         setupInput();
         setupHud();
 
@@ -380,6 +389,12 @@ public final class Main extends SimpleApplication {
         AmbientLight ambient = new AmbientLight();
         ambient.setColor(ColorRGBA.White.mult(0.05f)); // minimo para no quedar 100% ciego
         rootNode.addLight(ambient);
+    }
+
+    /** Arranca el sistema de audio y el bucle de ambiente. */
+    private void setupAudio() {
+        sound = new SoundSystem(assetManager, rootNode);
+        sound.startAmbient();
     }
 
     /** Niebla nocturna + linterna que sigue a la camara. */
@@ -553,6 +568,10 @@ public final class Main extends SimpleApplication {
         if (!director.isPlaying()) {
             playerBody.setWalkDirection(Vector3f.ZERO);
             player.setSprinting(false);
+            if (sound != null) {
+                sound.setThreatened(false); // corta el latido al terminar
+            }
+            wasThreatened = false;
             updateHud(false);
             return;
         }
@@ -623,6 +642,10 @@ public final class Main extends SimpleApplication {
                 && foot.z > GOAL_MIN_Z && foot.z < GOAL_MAX_Z) {
             director.winWithEnding(pickEnding());
             playerBody.setWalkDirection(Vector3f.ZERO);
+            if (sound != null) {
+                sound.setThreatened(false); // llegaste a salvo: corta el latido
+            }
+            wasThreatened = false;
             updateHud(false);
             return; // llegaste: que ninguna criatura te mate en la misma meta
         }
@@ -645,6 +668,15 @@ public final class Main extends SimpleApplication {
                 player.killInstantly(DeathCause.CREATURE_CONTACT);
             }
         }
+
+        // --- Audio reactivo: stinger al ser detectado + latido mientras hay amenaza ---
+        if (sound != null) {
+            if (threatened && !wasThreatened) {
+                sound.playDetection();
+            }
+            sound.setThreatened(threatened);
+        }
+        wasThreatened = threatened;
 
         // --- Cordura: baja bajo amenaza, se recupera a salvo ---
         if (threatened) {
@@ -801,6 +833,10 @@ public final class Main extends SimpleApplication {
         readingTimer = 0f;
         nearbyDoc = null;
         radio.clear(); // se vuelve a llenar al arrancar la Ola 0 en restart
+        if (sound != null) {
+            sound.setThreatened(false); // arranque de audio limpio
+        }
+        wasThreatened = false;
         for (Document d : documents) {
             d.resetRead();
         }
