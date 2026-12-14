@@ -23,6 +23,7 @@ import com.jme3.post.FilterPostProcessor;
 import com.jme3.post.filters.FogFilter;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Node;
+import com.jme3.scene.Spatial;
 import com.jme3.scene.shape.Box;
 import com.jme3.system.AppSettings;
 
@@ -30,6 +31,7 @@ import com.olas.core.CreatureState;
 import com.olas.core.DeathCause;
 import com.olas.core.GameDirector;
 import com.olas.creatures.Creature;
+import com.olas.creatures.CreatureVisuals;
 import com.olas.creatures.Creature_BigCharlie;
 import com.olas.creatures.Creature_BridgeWorm;
 import com.olas.creatures.Creature_CartoonCat;
@@ -88,6 +90,7 @@ public final class Main extends SimpleApplication {
     private CheckpointManager checkpointManager;
     private GameDirector director;
     private RadioSystem radio;
+    private CreatureVisuals visuals;   // builder de siluetas (greybox)
     private final List<Creature> creatures = new ArrayList<>();
 
     private final List<Document> documents = new ArrayList<>();
@@ -181,20 +184,27 @@ public final class Main extends SimpleApplication {
             }
         });
 
+        // Builder de siluetas (usa la misma fabrica de materiales litMaterial).
+        visuals = new CreatureVisuals(this::litMaterial);
+
+        // Nota: las criaturas se colocan con y=0 (PIES en el suelo). Las siluetas se
+        // construyen de pie desde y=0 local. El gameplay (persecucion/contacto/sentidos)
+        // vive en el plano XZ, que no cambia respecto a antes.
+
         // --- Ola 0: criaturas BENEVOLAS (presagio, NO matan) ---
         ColorRGBA longHorseColor = new ColorRGBA(0.75f, 0.72f, 0.65f, 1f); // hueso palido
         ColorRGBA charlieColor = new ColorRGBA(0.45f, 0.40f, 0.35f, 1f);   // marron apagado
 
         Creature_LongHorse longHorse = new Creature_LongHorse("long_horse");
-        longHorse.setPosition(new Vector3f(0f, 3.5f, -18f));
+        longHorse.setPosition(new Vector3f(0f, 0f, -18f));
         longHorse.faceToward(startPos);
-        attachCreatureVisual(longHorse, longHorseColor, new Vector3f(0.3f, 3.5f, 0.3f)); // altisimo y delgado
+        attachCreatureVisual(longHorse, visuals.longHorse(longHorseColor));
         creatures.add(longHorse);
 
         Creature_BigCharlie bigCharlie = new Creature_BigCharlie("big_charlie");
-        bigCharlie.setPosition(new Vector3f(-16f, 1.2f, -10f));
+        bigCharlie.setPosition(new Vector3f(-16f, 0f, -10f));
         bigCharlie.faceToward(startPos);
-        attachCreatureVisual(bigCharlie, charlieColor, new Vector3f(1.6f, 1.2f, 1.6f)); // grande y bajo
+        attachCreatureVisual(bigCharlie, visuals.bigCharlie(charlieColor));
         creatures.add(bigCharlie);
 
         // --- Ola 1: "The Scouts" (varias criaturas) ---
@@ -202,18 +212,18 @@ public final class Main extends SimpleApplication {
         ColorRGBA watcherColor = new ColorRGBA(0.6f, 0.1f, 0.8f, 1f); // morado
 
         Creature_StickerFace sticker1 = new Creature_StickerFace("sticker_1");
-        sticker1.setPosition(new Vector3f(-6f, 0.9f, -8f));
-        attachCreatureVisual(sticker1, stickerColor, new Vector3f(0.6f, 0.9f, 0.6f));
+        sticker1.setPosition(new Vector3f(-6f, 0f, -8f));
+        attachCreatureVisual(sticker1, visuals.stickerFace(stickerColor));
         creatures.add(sticker1);
 
         Creature_StickerFace sticker2 = new Creature_StickerFace("sticker_2");
-        sticker2.setPosition(new Vector3f(3f, 0.9f, -10f));
-        attachCreatureVisual(sticker2, stickerColor, new Vector3f(0.6f, 0.9f, 0.6f));
+        sticker2.setPosition(new Vector3f(3f, 0f, -10f));
+        attachCreatureVisual(sticker2, visuals.stickerFace(stickerColor));
         creatures.add(sticker2);
 
         Creature_Watcher watcher = new Creature_Watcher("watcher_1");
-        watcher.setPosition(new Vector3f(-12f, 1.6f, -14f));
-        attachCreatureVisual(watcher, watcherColor, new Vector3f(0.5f, 1.6f, 0.5f));
+        watcher.setPosition(new Vector3f(-12f, 0f, -14f));
+        attachCreatureVisual(watcher, visuals.watcher(watcherColor));
         creatures.add(watcher);
 
         // --- Ola 2: "El Colapso" (aerea + implacable) ---
@@ -221,13 +231,13 @@ public final class Main extends SimpleApplication {
         ColorRGBA fugitiveColor = new ColorRGBA(0.5f, 0.0f, 0.0f, 1f); // rojo sangre oscuro
 
         Creature_GodOfBirds birds = new Creature_GodOfBirds("god_of_birds");
-        birds.setPosition(new Vector3f(10f, 2f, -16f));
-        attachCreatureVisual(birds, birdColor, new Vector3f(1.3f, 0.5f, 1.3f)); // ancho y plano
+        birds.setPosition(new Vector3f(10f, 0f, -16f)); // la silueta flota (alas en el aire)
+        attachCreatureVisual(birds, visuals.godOfBirds(birdColor));
         creatures.add(birds);
 
         Creature_Fugitive fugitive = new Creature_Fugitive("the_fugitive");
-        fugitive.setPosition(new Vector3f(18f, 1f, 16f));
-        attachCreatureVisual(fugitive, fugitiveColor, new Vector3f(0.5f, 1.1f, 0.5f));
+        fugitive.setPosition(new Vector3f(18f, 0f, 16f));
+        attachCreatureVisual(fugitive, visuals.fugitive(fugitiveColor));
         creatures.add(fugitive);
 
         // --- Ola 3: "El Desgarre" (emboscada + sonido) ---
@@ -235,14 +245,14 @@ public final class Main extends SimpleApplication {
         ColorRGBA sirenColor = new ColorRGBA(0.30f, 0.30f, 0.33f, 1f); // metal oxidado
 
         Creature_BridgeWorm worm = new Creature_BridgeWorm("bridge_worm");
-        worm.setPosition(new Vector3f(17f, 1f, 0f)); // embosca en la losa B (el cruce)
-        attachCreatureVisual(worm, wormColor, new Vector3f(3f, 1f, 3f)); // masa ancha
+        worm.setPosition(new Vector3f(17f, 0f, 0f)); // embosca en la losa B (el cruce)
+        attachCreatureVisual(worm, visuals.bridgeWorm(wormColor));
         creatures.add(worm);
 
         Creature_SirenHead siren = new Creature_SirenHead("siren_head");
-        siren.setPosition(new Vector3f(-18f, 2.5f, -18f));
+        siren.setPosition(new Vector3f(-18f, 0f, -18f));
         siren.faceToward(startPos);
-        attachCreatureVisual(siren, sirenColor, new Vector3f(0.4f, 2.5f, 0.4f)); // torre delgada
+        attachCreatureVisual(siren, visuals.sirenHead(sirenColor));
         creatures.add(siren);
 
         // --- Ola 4: "Lo que no se puede probar" (escape final al faro) ---
@@ -251,13 +261,13 @@ public final class Main extends SimpleApplication {
 
         // Cartoon Cat arranca en la esquina OPUESTA al faro (te da margen para correr).
         Creature_CartoonCat cat = new Creature_CartoonCat("cartoon_cat");
-        cat.setPosition(new Vector3f(22f, 1.5f, 22f));
-        attachCreatureVisual(cat, catColor, new Vector3f(1f, 1.5f, 1f));
+        cat.setPosition(new Vector3f(22f, 0f, 22f));
+        attachCreatureVisual(cat, visuals.cartoonCat(catColor));
         creatures.add(cat);
 
         Creature_TheRake rake = new Creature_TheRake("the_rake");
-        rake.setPosition(new Vector3f(16f, 0.9f, -16f));
-        attachCreatureVisual(rake, rakeColor, new Vector3f(0.6f, 0.9f, 0.6f));
+        rake.setPosition(new Vector3f(16f, 0f, -16f));
+        attachCreatureVisual(rake, visuals.theRake(rakeColor));
         creatures.add(rake);
 
         // Inyecta la linea de vision del mundo en los sentidos de todas las criaturas.
@@ -419,12 +429,11 @@ public final class Main extends SimpleApplication {
         addStaticPhysics(g);
     }
 
-    private void attachCreatureVisual(Creature c, ColorRGBA color, Vector3f halfExtents) {
-        Geometry g = new Geometry("Creature_" + c.getId(), new Box(halfExtents.x, halfExtents.y, halfExtents.z));
-        g.setMaterial(litMaterial(color));
-        g.setLocalTranslation(c.getPosition());
-        rootNode.attachChild(g); // las criaturas NO bloquean la vista entre si
-        c.setSpatial(g);
+    private void attachCreatureVisual(Creature c, Spatial visual) {
+        visual.setName("Creature_" + c.getId());
+        visual.setLocalTranslation(c.getPosition());
+        rootNode.attachChild(visual); // las criaturas NO bloquean la vista entre si
+        c.setSpatial(visual);
     }
 
     // ------------------------------------------------------------- Documentos ----

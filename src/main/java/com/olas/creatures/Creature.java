@@ -1,7 +1,6 @@
 package com.olas.creatures;
 
 import com.jme3.math.Vector3f;
-import com.jme3.scene.Geometry;
 import com.jme3.scene.Spatial;
 import com.olas.core.CreatureState;
 import com.olas.creatures.senses.LineOfSightChecker;
@@ -46,7 +45,7 @@ public class Creature {
     private final Vector3f homePosition = new Vector3f();
     private boolean homeSet = false;
 
-    private Geometry spatial; // visual (se asigna al construir la escena)
+    private Spatial spatial; // visual (silueta) - se asigna al construir la escena
 
     public Creature(String id) {
         this.id = id;
@@ -243,7 +242,7 @@ public class Creature {
         }
     }
 
-    public void setSpatial(Geometry g) {
+    public void setSpatial(Spatial g) {
         this.spatial = g;
         updateVisibility();
     }
